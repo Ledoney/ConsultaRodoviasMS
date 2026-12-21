@@ -105,7 +105,7 @@ td img{max-width:330px;border-radius:4px;display:block}
 <body>
 <header>
   <div>
-    <h1>Consulta de Rotas × Boletins de Interdição <small style="font-size:.5em;font-weight:600;opacity:.7">v22 · 21/12/2026</small></h1>
+    <h1>Consulta de Rotas × Boletins de Interdição <small style="font-size:.5em;font-weight:600;opacity:.7">v23 · 21/12/2026</small></h1>
     <div class="sub">BPMRv • AGESUL — Rodovias de Mato Grosso do Sul</div>
   </div>
   <div class="em">EMERGÊNCIA 198</div>
@@ -1222,7 +1222,7 @@ function importTrj(file){
 
 
 /* ---- rota pela malha do SRE: caminho pelas rodovias que evita os trechos interditados do boletim ---- */
-const APP_VER="v22 · 21/12/2026";
+const APP_VER="v23 · 21/12/2026";
 let MALHA=null;
 function montaMalha(){
   if(MALHA) return MALHA;
@@ -1303,18 +1303,24 @@ function rotaPelaMalha(o,d,veic,extra){
    Detecta esse ir-e-voltar em cada ponto de passagem e recalcula com o ponto movido para onde o desvio começa. ---- */
 function legCoords(lg){ const c=[]; for(const st of lg.steps){ const g=(st.geometry&&st.geometry.coordinates)||[]; for(const q of g){ const p=[q[1],q[0]]; const u=c[c.length-1]; if(!u||u[0]!==p[0]||u[1]!==p[1]) c.push(p); } } return c; }
 function bicoEm(L1,L2){
-  // quanto do início do trecho seguinte (L2) volta por cima do fim do trecho anterior (L1)
+  // quanto do começo do trecho seguinte (L2) volta por cima do fim do trecho anterior (L1).
+  // O retorno pode dar a volta por ruas diferentes (quadra, rotatória), por isso não exige coincidência desde o 1º metro.
   if(L1.length<2||L2.length<2) return {km:0};
-  let i0=L1.length-1, acc=0; while(i0>0&&acc<60){ acc+=hav(L1[i0-1][0],L1[i0-1][1],L1[i0][0],L1[i0][1]); i0--; }
-  const tail=L1.slice(i0);
-  let km=0, k=0;
-  for(k=1;k<L2.length;k++){
-    const p=L2[k]; let m=1e9; for(let j=1;j<tail.length;j++){ const dd=segDist(p,tail[j-1],tail[j]); if(dd<m) m=dd; }
-    if(m>0.08) break;
-    km+=hav(L2[k-1][0],L2[k-1][1],p[0],p[1]);
+  const corta=(L,km,doFim)=>{ const out=[]; let acc=0; const n=L.length;
+    for(let t=0;t<n;t++){ const i=doFim?n-1-t:t; out.push(L[i]); if(t>0){ const a=L[doFim?i+1:i-1]; acc+=hav(a[0],a[1],L[i][0],L[i][1]); if(acc>km) break; } }
+    return doFim?out.reverse():out; };
+  const tail=corta(L1,40,true), head=corta(L2,40,false);
+  const naIda=p=>{ for(let j=1;j<tail.length;j++) if(segDist(p,tail[j-1],tail[j])<0.08) return true; return false; };
+  let km=0, ultimo=-1, fora=0;
+  for(let k=1;k<head.length;k++){
+    const a=head[k-1], b=head[k], seg=hav(a[0],a[1],b[0],b[1]);
+    if(naIda([(a[0]+b[0])/2,(a[1]+b[1])/2])){ km+=seg; ultimo=k; fora=0; }
+    else { fora+=seg; if(fora>2&&ultimo>=0) break; if(fora>3) break; }
   }
-  return {km, ponto:L2[Math.max(0,k-1)]};
+  return {km, ponto: ultimo>=0 ? head[ultimo] : null};
 }
+// a alternativa é identificada pelas rodovias que ela realmente percorre (o ponto de passagem pode ter sido ajustado)
+function nomeiaPorRodovias(R){ if(!R.via) return; const rs=[...new Set(R.roads.filter(x=>x.dist>=4).map(x=>x.key))]; if(rs.length) R.via.name=rs.length>1?rs.slice(0,-1).join(", ")+" e "+rs[rs.length-1]:rs[0]; }
 async function osrmLimpo(pts){
   let rr=await osrm(pts,false);
   for(let tent=0;tent<2;tent++){
@@ -1322,7 +1328,7 @@ async function osrmLimpo(pts){
     const legs=r.legs.map(legCoords); let mudou=false; const novo=pts.slice();
     for(let k=1;k<legs.length;k++){
       const b=bicoEm(legs[k-1],legs[k]);
-      if(b.km>0.5){ mudou=true;
+      if(b.km>0.5&&b.ponto){ mudou=true;
         const q=b.ponto; const perto=hav(q[0],q[1],pts[k-1].lat,pts[k-1].lon)<1||hav(q[0],q[1],pts[k+1].lat,pts[k+1].lon)<1;
         novo[k]= perto ? null : {...pts[k],lat:q[0],lon:q[1]}; }
     }
@@ -1368,7 +1374,7 @@ async function calcRotas(o,d,veic,msg){
       const v=viaCandidates(o,d,blockPts,[o,d,...tried],12,F1,40).find(c=>!cruza([o,c,d]))||null; if(!v) break;
       tried.push(v); k++;
       msg&&msg(`${o.name} → ${d.name}: procurando alternativas (${k}) via ${v.name}…`);
-      try{ const rr=await osrmLimpo([o,v,d]); const R=add(rr[0],v); addBlocks(R); }catch(e){ console.warn(e); }
+      try{ const rr=await osrmLimpo([o,v,d]); const R=add(rr[0],{...v}); nomeiaPorRodovias(R); addBlocks(R); }catch(e){ console.warn(e); }
     }
     // 2) dois pontos de passagem, quando nenhum caminho com um só ponto ficou livre
     if(!nLivre()){
@@ -1385,7 +1391,7 @@ async function calcRotas(o,d,veic,msg){
         if(cruza([o,pr.a,pr.b,d])) continue;
         n2++; k++;
         msg&&msg(`${o.name} → ${d.name}: procurando alternativas (${k}) via ${pr.a.name} e ${pr.b.name}…`);
-        try{ const rr=await osrmLimpo([o,pr.a,pr.b,d]); const R=add(rr[0],{name:`${pr.a.name} e ${pr.b.name}`,lat:pr.a.lat,lon:pr.a.lon}); addBlocks(R); }catch(e){ console.warn(e); }
+        try{ const rr=await osrmLimpo([o,pr.a,pr.b,d]); const R=add(rr[0],{name:`${pr.a.name} e ${pr.b.name}`,lat:pr.a.lat,lon:pr.a.lon}); nomeiaPorRodovias(R); addBlocks(R); }catch(e){ console.warn(e); }
       }
     }
   }
