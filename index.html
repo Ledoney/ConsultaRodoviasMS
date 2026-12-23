@@ -105,7 +105,7 @@ td img{max-width:330px;border-radius:4px;display:block}
 <body>
 <header>
   <div>
-    <h1>Consulta de Rotas × Boletins de Interdição <small style="font-size:.5em;font-weight:600;opacity:.7">v27 · 23/12/2026</small></h1>
+    <h1>Consulta de Rotas × Boletins de Interdição <small style="font-size:.5em;font-weight:600;opacity:.7">v28 · 23/12/2026</small></h1>
     <div class="sub">BPMRv • AGESUL — Rodovias de Mato Grosso do Sul</div>
   </div>
   <div class="em">EMERGÊNCIA 198</div>
@@ -171,7 +171,7 @@ td img{max-width:330px;border-radius:4px;display:block}
       <button id="btnPdf" class="gold">📄 Analisar e gerar PDF / imagens</button>
     </div>
     <div class="row" style="margin-top:6px;align-items:center"><label class="mut" for="inHoraRotas" style="margin:0">Horário das rotas no PDF (vazio = agora):</label> <input type="time" id="inHoraRotas" style="width:110px"></div>
-    <div class="row" style="margin-top:6px;align-items:center"><label class="mut" style="margin:0"><input type="checkbox" id="ckDesvio" checked style="width:auto"> Usar o desvio verificado em campo (Base Aquidaban – Antônio João – Copo Sujo), só veículos leves</label></div>
+    <div class="row" style="margin-top:6px;align-items:center"><label class="mut" style="margin:0"><input type="checkbox" id="ckDesvio" checked style="width:auto"> Usar o desvio verificado em campo (Base Aquidaban – Antônio João – MS-270 – Copo Sujo), só veículos leves</label></div>
     <div class="row" style="margin-top:6px">
       <button id="btnTrjExp" class="sec" title="Salva a lista num arquivo para levar a outro computador">⬇ Exportar lista</button>
       <button id="btnTrjImp" class="sec" title="Carrega uma lista exportada">⬆ Importar lista</button>
@@ -1318,7 +1318,7 @@ function importTrj(file){
 
 
 /* ---- rota pela malha do SRE: caminho pelas rodovias que evita os trechos interditados do boletim ---- */
-const APP_VER="v27 · 23/12/2026";
+const APP_VER="v28 · 23/12/2026";
 let MALHA=null;
 function montaMalha(){
   if(MALHA) return MALHA;
@@ -1446,6 +1446,20 @@ async function osrmLimpo(pts){
    - nos: pontos em que se pode entrar ou sair (p = nº do passo). Funciona nos dois sentidos.
    - contorna: ocorrências que o desvio evita (pos: posição aproximada, quando o boletim não traz o km; confira no mapa e corrija se preciso). Qualquer OUTRA ocorrência do boletim sobre ele continua valendo e bloqueia a rota. */
 const DESVIOS=[{
+  /* preferencial: MS-166 e depois a MS-270 direto (trecho liberado em 23/12/2026). Se o boletim voltar a trazer interdição total na MS-270, o sistema passa sozinho para o desvio de reserva, abaixo */
+  id:"aquidaban-ms270-coposujo", ativo:true, nome:"Base Aquidaban – Antônio João – MS-270 – Copo Sujo", verificado:"23/12/2026", pesado:false,
+  link:"https://maps.app.goo.gl/d7BjW3PFxTMtjyLy6",
+  nos:[{nome:"Base Aquidaban",p:0},{nome:"Antônio João",p:3},{nome:"Copo Sujo",p:5}],
+  contorna:[{rod:"MS-384",km:[0,11]},{rod:"MS-164",km:[50,98]}],
+  passos:[
+    {ref:"",km:7.1,min:11,g:["-22.36120,-55.80045"],c:[[-55.748325,-22.383937],[-55.749382,-22.383988],[-55.756871,-22.386443],[-55.762117,-22.385399],[-55.766511,-22.384365],[-55.7681,-22.3838],[-55.7776,-22.3838],[-55.7859,-22.3837],[-55.7878,-22.3835],[-55.7888,-22.3826],[-55.7912,-22.3795],[-55.793286,-22.377309],[-55.796676,-22.372543],[-55.799275,-22.368836],[-55.8003,-22.362255],[-55.80045,-22.3612]]},
+    {ref:"",km:11.6,min:15,c:[[-55.80045,-22.3612],[-55.800766,-22.359201],[-55.804551,-22.355053],[-55.8147,-22.3454],[-55.819409,-22.345164],[-55.821426,-22.344479],[-55.823875,-22.341035],[-55.824459,-22.337329],[-55.827919,-22.333191],[-55.8284,-22.330794],[-55.830015,-22.324884],[-55.832113,-22.318225],[-55.833259,-22.314333],[-55.835741,-22.31119],[-55.835989,-22.310047],[-55.8355,-22.305336],[-55.836342,-22.301907],[-55.837677,-22.299023],[-55.838019,-22.295606],[-55.838823,-22.292951],[-55.840706,-22.291092],[-55.841931,-22.288101],[-55.843712,-22.286666],[-55.848996,-22.285729],[-55.850591,-22.282905],[-55.852131,-22.280745],[-55.854105,-22.279947]]},
+    {ref:"MS-384",km:15.1,min:12,c:[[-55.854105,-22.279947],[-55.863381,-22.281331],[-55.86911,-22.282157],[-55.872202,-22.282022],[-55.875809,-22.280932],[-55.881515,-22.277032],[-55.88637,-22.273274],[-55.887773,-22.270869],[-55.887835,-22.265016],[-55.887668,-22.257281],[-55.888564,-22.252125],[-55.892848,-22.242237],[-55.899123,-22.230395],[-55.900346,-22.224693],[-55.90196,-22.222774],[-55.905913,-22.222028],[-55.909765,-22.221719],[-55.914402,-22.221945],[-55.919988,-22.218606],[-55.929943,-22.211725],[-55.935948,-22.207319],[-55.940386,-22.197992]]},
+    {ref:"MS-166",km:23,min:18,g:["-22.10665,-55.88181"],c:[[-55.942511,-22.193229],[-55.945178,-22.187349],[-55.947476,-22.182145],[-55.948596,-22.179271],[-55.947636,-22.177135],[-55.940509,-22.1714],[-55.930868,-22.1698],[-55.925229,-22.166222],[-55.921821,-22.163528],[-55.911561,-22.149274],[-55.903408,-22.137924],[-55.899455,-22.13072],[-55.896614,-22.123731],[-55.891759,-22.111575],[-55.889476,-22.109615],[-55.881808,-22.10665],[-55.877012,-22.103228],[-55.87315,-22.099128],[-55.873938,-22.093248],[-55.876954,-22.081519],[-55.878974,-22.068855],[-55.877179,-22.051883],[-55.874366,-22.042919],[-55.868381,-22.033804],[-55.86227,-22.022969]]},
+    {ref:"MS-270",km:35.5,min:31,g:["-22.02560,-55.82747"],c:[[-55.86227,-22.022969],[-55.861454,-22.02056],[-55.860868,-22.019792],[-55.860123,-22.019369],[-55.85912,-22.019234],[-55.846372,-22.020066],[-55.842912,-22.0207],[-55.832978,-22.024102],[-55.82408,-22.026629],[-55.808036,-22.03079],[-55.804841,-22.031676],[-55.801819,-22.033662],[-55.793334,-22.036606],[-55.789849,-22.037313],[-55.786953,-22.036982],[-55.770137,-22.031776],[-55.7626,-22.029429],[-55.759432,-22.028463],[-55.757569,-22.027097],[-55.750892,-22.021347],[-55.743489,-22.01495],[-55.741153,-22.013492],[-55.732412,-22.009657],[-55.727584,-22.007674],[-55.725267,-22.007924],[-55.706703,-22.015925],[-55.689921,-22.018476],[-55.68143,-22.021537],[-55.676825,-22.021966],[-55.671033,-22.024248],[-55.667741,-22.02423],[-55.661234,-22.021747],[-55.65507,-22.018796],[-55.636252,-22.013883],[-55.630876,-22.011477],[-55.62591,-22.006811],[-55.617627,-22.001138],[-55.602976,-21.992185],[-55.599112,-21.988524],[-55.584277,-21.982362],[-55.563553,-21.978115],[-55.550701,-21.975972]]}
+  ]
+},{
+  /* reserva: sai da MS-270 pela MS-166, estrada local e MS-382 */
   id:"aquidaban-coposujo", ativo:true, nome:"Base Aquidaban – Antônio João – Copo Sujo", verificado:"23/12/2026", pesado:false,
   link:"https://maps.app.goo.gl/B5G1tDPzn3GdHr8F9",
   nos:[{nome:"Base Aquidaban",p:0},{nome:"Antônio João",p:3},{nome:"Copo Sujo",p:7}],
@@ -1504,7 +1518,7 @@ async function rotasPorDesvio(o,d,veic,msg){
       let p1=await pernaLivre(o,A,veic); if(!p1) continue; let p2=await pernaLivre(B,d,veic); if(!p2) continue; p1=semBico(p1,true); p2=semBico(p2,false);
       const Q=[p1,T.raw,p2]; const X={raw:{legs:Q.flatMap(q=>q.legs),distance:Q.reduce((s,q)=>s+q.distance,0),duration:Q.reduce((s,q)=>s+q.duration,0),geometry:{coordinates:Q.flatMap(q=>q.geometry.coordinates)}},desvio:{c,A,B,py:T.py,local:T.local,P:T.P},p1,p2};
       const t=X.raw.duration/60-T.km*0.25; if(!melhor||t<melhor.t) melhor={t,X}; } // em tempos parecidos, prefere aproveitar mais do trecho verificado
-    if(melhor) out.push(melhor.X);
+    if(melhor){ out.push(melhor.X); const R=analyzeRoute(melhor.X.raw); R.desvio=melhor.X.desvio; if(evalRoute(R,veic).verdict==="livre") break; } // o preferencial está livre: não precisa testar o de reserva
   }
   return out;
 }
