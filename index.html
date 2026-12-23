@@ -105,7 +105,7 @@ td img{max-width:330px;border-radius:4px;display:block}
 <body>
 <header>
   <div>
-    <h1>Consulta de Rotas × Boletins de Interdição <small style="font-size:.5em;font-weight:600;opacity:.7">v25 · 22/12/2026</small></h1>
+    <h1>Consulta de Rotas × Boletins de Interdição <small style="font-size:.5em;font-weight:600;opacity:.7">v27 · 23/12/2026</small></h1>
     <div class="sub">BPMRv • AGESUL — Rodovias de Mato Grosso do Sul</div>
   </div>
   <div class="em">EMERGÊNCIA 198</div>
@@ -171,6 +171,7 @@ td img{max-width:330px;border-radius:4px;display:block}
       <button id="btnPdf" class="gold">📄 Analisar e gerar PDF / imagens</button>
     </div>
     <div class="row" style="margin-top:6px;align-items:center"><label class="mut" for="inHoraRotas" style="margin:0">Horário das rotas no PDF (vazio = agora):</label> <input type="time" id="inHoraRotas" style="width:110px"></div>
+    <div class="row" style="margin-top:6px;align-items:center"><label class="mut" style="margin:0"><input type="checkbox" id="ckDesvio" checked style="width:auto"> Usar o desvio verificado em campo (Base Aquidaban – Antônio João – Copo Sujo), só veículos leves</label></div>
     <div class="row" style="margin-top:6px">
       <button id="btnTrjExp" class="sec" title="Salva a lista num arquivo para levar a outro computador">⬇ Exportar lista</button>
       <button id="btnTrjImp" class="sec" title="Carrega uma lista exportada">⬆ Importar lista</button>
@@ -358,7 +359,10 @@ function faixaKm(it){
   const a=placeKmOnRoad(it.rodovia,P[0]), b=placeKmOnRoad(it.rodovia,P[1]);
   return a!=null&&b!=null&&Math.abs(a-b)>2&&Math.abs(a-b)<150 ? [Math.min(a,b),Math.max(a,b)] : null;
 }
+/* posição informada pela equipe de campo para ocorrência sem km no boletim */
+const posCampo=it=>{ for(const c of DESVIOS) for(const x of c.contorna) if(x.pos&&x.rod===it.rodovia&&x.rx.test(norm(it.titulo||""))) return {lat:x.pos[0],lon:x.pos[1],prec:"ponte",ref:"posição aproximada, no trecho evitado pelo desvio verificado em campo"}; return null; };
 function geolocate(it){
+  const pc=posCampo(it); if(pc){ it.kmRel=null; it.faixa=null; return pc; }
   const road=it.rodovia, title=it.titulo||"", full=(it.titulo||"")+" "+(it.texto||"");
   const A=DATA.ANCH[road]||[];
   let kr=kmRelativo(it); if(kr==null) kr=kmSaida(it); it.kmRel=kr; it.faixa=faixaKm(it);
@@ -904,7 +908,7 @@ async function osrmPede(base,pts,alts){
 function refsOf(step){ const out=[]; const s=(step.ref||"")+";"+(step.name||""); const re=/\b(MS|BR)\s*[-–]?\s*(\d{3})\b/gi; let m; while((m=re.exec(s))) out.push(m[1].toUpperCase()+"-"+m[2]); return [...new Set(out)]; }
 /* Link do Google Maps: origem/destino pelo nome e pontos de passagem no meio de cada rodovia do trajeto */
 function gmapsLink(R,o,d){
-  if(R.via&&R.via.link) return R.via.link; // rota de referência: usa o link já conferido pelo BPMRv
+  if(R.via&&R.via.link) return R.via.link; // rota de referência ou desvio verificado: usa o link já conferido pelo BPMRv
   const groups=[]; let cur=null;
   for(const sg of R.segs){ const key=sg.refs.join("/")||("~"+sg.name);
     if(!cur||cur.key!==key){ cur={key,coords:[],dist:0}; groups.push(cur); }
@@ -927,8 +931,8 @@ function analyzeRoute(r){
   for(const lg of r.legs) for(const st of lg.steps){ if(!st.geometry||st.geometry.coordinates.length<2) continue; segs.push({refs:refsOf(st),coords:st.geometry.coordinates.map(c=>[c[1],c[0]]),dist:st.distance/1000,name:st.name||""}); }
   const seq=[]; let vic=0;
   for(const s of segs){
-    const key=s.refs.length?s.refs.join("/"):"";
-    if(!key){ vic+=s.dist; }
+    const key=s.refs.length?s.refs.join("/"):s.name===DESVIO_LOCAL?DESVIO_LOCAL:"";
+    if(!s.refs.length){ vic+=s.dist; }
     const last=seq[seq.length-1];
     if(last&&last.key===key) last.dist+=s.dist; else seq.push({key,dist:s.dist,name:s.name});
   }
@@ -981,6 +985,7 @@ function evalRoute(R,veic){
   const issues=[];
   const roadSet=new Set(R.segs.flatMap(s=>s.refs));
   for(const it of (BOL?BOL.items:[])){
+    if(contornada(R,it)) continue; // ocorrência evitada pelo desvio verificado em campo
     const onRoad=roadSet.has(it.rodovia);
     let rel=null, d=null;
     if(it.lat!=null){
@@ -1071,7 +1076,7 @@ function issueLine(i){
   if(i.f.desvio&&it.status==="total") extra+=" <i>(há desvio informado)</i>";
   return `<div class="iss ${cls}">${pre} <b>${esc(it.rodovia)}</b> ${esc(it.titulo)} — ${esc(it.texto)}${extra}</div>`;
 }
-function routeLabel(R,i){ if(R.principal) return "Rota principal (mais rápida)"; return (R.desvioLocal?"Pelo desvio no local":"Alternativa")+(R.via?` via ${R.via.name}`:R.desvioLocal?"":" "+i)+(R.via&&R.via.ref?" (rota de referência BPMRv)":""); }
+function routeLabel(R,i){ if(R.principal) return "Rota principal (mais rápida)"; return (R.desvioLocal?"Pelo desvio no local":"Alternativa")+(R.via?` via ${R.via.name}`:R.desvioLocal?"":" "+i)+(R.desvio?" (desvio verificado em campo pelo BPMRv)":R.via&&R.via.ref?" (rota de referência BPMRv)":""); }
 function renderRoutes(){
   $("boxRes").style.display="block"; const box=$("routes"); box.innerHTML="";
   RES.routes.forEach((R,i)=>{
@@ -1080,7 +1085,7 @@ function renderRoutes(){
     d.innerHTML=`<div class="hd"><span>${routeLabel(R,i)}</span>${tag}<span style="margin-left:auto" class="badge ${VB[R.verdict]}">${VLAB[R.verdict]}</span></div>
       <div class="mut">${fmtKm(R.dist)} km • ~${Math.floor(R.dur/60)}h${String(Math.round(R.dur%60)).padStart(2,"0")}${R.vic>5?` • ${Math.round(R.vic)} km em vias sem denominação (vicinais/urbanas)`:""}</div>
       <div class="roads">${esc(roadsTxt(R))}</div>
-      ${R.issues.map(issueLine).join("")||'<div class="iss l">Nenhuma ocorrência do boletim neste trajeto.</div>'}`;
+      ${avisosDesvio(R).map(t=>`<div class="iss v">ℹ️ ${esc(t.replace(/\*\*/g,""))}</div>`).join("")}${R.issues.map(issueLine).join("")||'<div class="iss l">Nenhuma ocorrência do boletim neste trajeto.</div>'}`;
     d.onclick=()=>{SELR=i;renderRoutes();buildResponse();};
     box.appendChild(d);
   });
@@ -1118,6 +1123,7 @@ function buildResponse(){
       L_.push(`${S.verdict==="livre"?"✅":"⚠️"} ${S.desvioLocal?"Passagem só pelo desvio no local":"Rota alternativa sugerida"}${S.via?" (via "+S.via.name+")":""}: ${desc(S)}.`);
       if(S.verdict==="livre") L_.push("Sem interdições registradas no boletim neste trajeto.");
       else lst(S).forEach(x=>L_.push(x));
+      avisosDesvio(S).forEach(t=>L_.push("ℹ️ "+t.replace(/\*\*/g,"")));
     } else if(M.verdict==="bloq"){
       L_.push(""); L_.push("Não identificamos rota alternativa livre de interdições no boletim atual. Recomendamos adiar a viagem ou consultar novamente mais tarde.");
       RES.routes.slice(1).forEach(R=>{ const x=lst(R); if(x.length){ L_.push(`Alternativa ${R.via?"via "+R.via.name:""} (${roadsTxt(R)}) também apresenta:`); x.forEach(y=>L_.push(y)); } });
@@ -1312,7 +1318,7 @@ function importTrj(file){
 
 
 /* ---- rota pela malha do SRE: caminho pelas rodovias que evita os trechos interditados do boletim ---- */
-const APP_VER="v25 · 22/12/2026";
+const APP_VER="v27 · 23/12/2026";
 let MALHA=null;
 function montaMalha(){
   if(MALHA) return MALHA;
@@ -1431,6 +1437,93 @@ async function osrmLimpo(pts){
   }
   return rr;
 }
+/* ================= desvios verificados em campo pelas equipes do BPMRv =================
+   O serviço de rotas (OSRM) não conhece uma das ligações deste desvio e, sozinho, volta para a rodovia interditada.
+   Por isso o traçado fica gravado aqui e o sistema calcula apenas os trechos antes e depois dele.
+   - ativo:false desliga o desvio; tem também a caixa "Usar o desvio verificado em campo" na tela.
+   - as pontas dos passos nos nós ficam ANTES da rotatória, em pista de mão dupla: ponto dentro da rotatória obriga o roteador a ir fazer o retorno (o "bico").
+   - passos: trechos na ordem, com rodovia (vazio = estrada local), km e minutos (Google Maps) e o traçado [lon,lat].
+   - nos: pontos em que se pode entrar ou sair (p = nº do passo). Funciona nos dois sentidos.
+   - contorna: ocorrências que o desvio evita (pos: posição aproximada, quando o boletim não traz o km; confira no mapa e corrija se preciso). Qualquer OUTRA ocorrência do boletim sobre ele continua valendo e bloqueia a rota. */
+const DESVIOS=[{
+  id:"aquidaban-coposujo", ativo:true, nome:"Base Aquidaban – Antônio João – Copo Sujo", verificado:"23/12/2026", pesado:false,
+  link:"https://maps.app.goo.gl/B5G1tDPzn3GdHr8F9",
+  nos:[{nome:"Base Aquidaban",p:0},{nome:"Antônio João",p:3},{nome:"Copo Sujo",p:7}],
+  contorna:[{rod:"MS-384",km:[0,11]},{rod:"MS-164",km:[50,98]},{rod:"MS-270",km:[119.6,133.9]},{rod:"MS-270",rx:/boa vista/,pos:[-22.0361,-55.7948]},{rod:"MS-382",rx:/trevo (do )?lar/,pos:[-21.9505,-55.7905]}],
+  passos:[
+    {ref:"",km:6.2,min:13,py:4.4,c:[[-55.748325,-22.383937],[-55.749382,-22.383988],[-55.756871,-22.386443],[-55.762117,-22.385399],[-55.766511,-22.384365],[-55.771016,-22.384626],[-55.77614,-22.386091],[-55.777749,-22.38508],[-55.77987,-22.384522],[-55.783722,-22.38603],[-55.784959,-22.38747],[-55.788435,-22.389137],[-55.790999,-22.388631],[-55.791171,-22.38704],[-55.791028,-22.381476],[-55.791649,-22.380359],[-55.793286,-22.377309]]},
+    {ref:"",km:13.6,min:17,g:["-22.36120,-55.80045"],c:[[-55.793286,-22.377309],[-55.796676,-22.372543],[-55.799275,-22.368836],[-55.8003,-22.362255],[-55.800766,-22.359201],[-55.804551,-22.355053],[-55.8147,-22.3454],[-55.819409,-22.345164],[-55.821426,-22.344479],[-55.823875,-22.341035],[-55.824459,-22.337329],[-55.827919,-22.333191],[-55.8284,-22.330794],[-55.830015,-22.324884],[-55.832113,-22.318225],[-55.833259,-22.314333],[-55.835741,-22.31119],[-55.835989,-22.310047],[-55.8355,-22.305336],[-55.836342,-22.301907],[-55.837677,-22.299023],[-55.838019,-22.295606],[-55.838823,-22.292951],[-55.840706,-22.291092],[-55.841931,-22.288101],[-55.843712,-22.286666],[-55.848996,-22.285729],[-55.850591,-22.282905],[-55.852131,-22.280745],[-55.854105,-22.279947]]},
+    {ref:"MS-384",km:15.1,min:12,c:[[-55.854105,-22.279947],[-55.863381,-22.281331],[-55.86911,-22.282157],[-55.872202,-22.282022],[-55.875809,-22.280932],[-55.881515,-22.277032],[-55.88637,-22.273274],[-55.887773,-22.270869],[-55.887835,-22.265016],[-55.887668,-22.257281],[-55.888564,-22.252125],[-55.892848,-22.242237],[-55.899123,-22.230395],[-55.900346,-22.224693],[-55.90196,-22.222774],[-55.905913,-22.222028],[-55.909765,-22.221719],[-55.914402,-22.221945],[-55.919988,-22.218606],[-55.929943,-22.211725],[-55.935948,-22.207319],[-55.940386,-22.197992]]},
+    {ref:"MS-166",km:41,min:32,g:["-22.10665,-55.88181"],c:[[-55.942511,-22.193229],[-55.945178,-22.187349],[-55.947476,-22.182145],[-55.948596,-22.179271],[-55.947636,-22.177135],[-55.940509,-22.1714],[-55.930868,-22.1698],[-55.925229,-22.166222],[-55.921821,-22.163528],[-55.911561,-22.149274],[-55.903408,-22.137924],[-55.899455,-22.13072],[-55.896614,-22.123731],[-55.891759,-22.111575],[-55.889476,-22.109615],[-55.881808,-22.10665],[-55.877012,-22.103228],[-55.87315,-22.099128],[-55.873938,-22.093248],[-55.876954,-22.081519],[-55.878974,-22.068855],[-55.877179,-22.051883],[-55.874366,-22.042919],[-55.868381,-22.033804],[-55.86227,-22.022969],[-55.86086,-22.018437],[-55.859082,-22.009926],[-55.859334,-21.998167],[-55.857785,-21.991751],[-55.851309,-21.98685],[-55.848148,-21.976707],[-55.842468,-21.964073],[-55.840116,-21.955102],[-55.837336,-21.944314],[-55.835478,-21.9401],[-55.832191,-21.938855],[-55.814799,-21.942428],[-55.805451,-21.94517],[-55.801543,-21.944556],[-55.799933,-21.942391],[-55.79394,-21.923122],[-55.794019,-21.92051],[-55.797178,-21.912211],[-55.79718,-21.910517]]},
+    {ref:"",km:9.7,min:16,g:["-21.92955,-55.76495"],c:[[-55.79718,-21.910517],[-55.795868,-21.911236],[-55.777851,-21.921106],[-55.775485,-21.925142],[-55.771388,-21.930166],[-55.764951,-21.929551],[-55.759221,-21.929049],[-55.760761,-21.937534],[-55.766533,-21.942824],[-55.770228,-21.946956],[-55.774884,-21.951022],[-55.775459,-21.955333],[-55.780491,-21.953864],[-55.781182,-21.957206],[-55.781082,-21.957775]]},
+    {ref:"MS-382",km:8.1,min:6,g:["-21.96799,-55.76439"],c:[[-55.781082,-21.957775],[-55.76438,-21.967978],[-55.752442,-21.975279],[-55.742131,-21.981563],[-55.740195,-21.983749],[-55.737234,-21.99354],[-55.732412,-22.009657]]},
+    {ref:"MS-270",km:20.6,min:17,c:[[-55.732412,-22.009657],[-55.727584,-22.007674],[-55.725267,-22.007924],[-55.706703,-22.015925],[-55.689921,-22.018476],[-55.68143,-22.021537],[-55.676825,-22.021966],[-55.671033,-22.024248],[-55.667741,-22.02423],[-55.661234,-22.021747],[-55.65507,-22.018796],[-55.636252,-22.013883],[-55.630876,-22.011477],[-55.62591,-22.006811],[-55.617627,-22.001138],[-55.602976,-21.992185],[-55.599112,-21.988524],[-55.584277,-21.982362],[-55.563553,-21.978115],[-55.550701,-21.975972]]}
+  ]
+}];
+const DESVIO_LOCAL="estrada local"; // nome mostrado nos trechos sem número de rodovia
+const desviosAtivos=veic=>{ const cx=typeof $==="function"&&$("ckDesvio"); return cx&&!cx.checked?[]:DESVIOS.filter(c=>c.ativo&&(veic!=="pesado"||c.pesado)); };
+const pontaDesvio=(nome,q)=>({name:nome,n:norm(nome),lat:q[1],lon:q[0],tipo:"desvio"});
+/* parte do desvio entre dois nós, no formato de resposta do OSRM (i>j = sentido inverso) */
+function trechoDesvio(c,i,j){
+  let P=c.passos.slice(c.nos[Math.min(i,j)].p,c.nos[Math.max(i,j)].p); if(i>j) P=P.slice().reverse().map(p=>({...p,c:p.c.slice().reverse(),g:p.g&&p.g.slice().reverse()}));
+  const s=f=>P.reduce((a,p)=>a+(p[f]||0),0);
+  return {P,km:s("km"),py:s("py"),local:P.filter(p=>!p.ref).reduce((a,p)=>a+p.km,0),
+    raw:{distance:s("km")*1000,duration:s("min")*60,geometry:{coordinates:P.flatMap(p=>p.c)},legs:[{distance:s("km")*1000,steps:P.map(p=>({ref:p.ref,name:p.ref?"":DESVIO_LOCAL,distance:p.km*1000,geometry:{coordinates:p.c}}))}]}};
+}
+const contornada=(R,it)=>!!R.desvio&&R.desvio.c.contorna.some(x=>x.rod===it.rodovia&&(x.rx?x.rx.test(norm(it.titulo||"")):it.km!=null&&it.km!==""&&parseFloat(String(it.km).replace(",","."))>=x.km[0]&&parseFloat(String(it.km).replace(",","."))<=x.km[1]));
+/* menor caminho sem interdição entre dois pontos próximos (se não houver, o que tiver só restrição, como meia pista): usado para chegar ao desvio e sair dele */
+async function pernaLivre(a,b,veic){
+  const D=hav(a.lat,a.lon,b.lat,b.lon); if(D<0.5) return {distance:0,duration:0,legs:[],geometry:{coordinates:[]}};
+  const max=D*2+40; let melhor=null, comRest=null; const ex=[], exR=[];
+  const ver=raw=>{ const R=analyzeRoute(raw), v=evalRoute(R,veic); R.issues=v.issues; if(v.verdict==="livre"&&R.dist<=max&&(!melhor||R.dur<melhor.duration/60)) melhor=raw; else { if(v.verdict==="rest"&&R.dist<=max&&(!comRest||R.dur<comRest.duration/60)) comRest=raw; v.issues.filter(i=>i.sev==="rest"&&i.it.lat!=null).forEach(i=>exR.push([i.it.lat,i.it.lon])); v.issues.filter(i=>i.sev==="bloq"&&i.it.lat!=null).forEach(i=>ex.push([i.it.lat,i.it.lon])); } };
+  try{ (await osrm([a,b],true)).forEach(ver); }catch(e){ return null; } if(melhor) return melhor;
+  for(let t=0;t<2&&!melhor;t++){ let m=null; try{ m=rotaPelaMalha(a,b,veic,ex); }catch(e){} if(!m||!m.vias.length) break; try{ ver((await osrmLimpo([a,...m.vias,b]))[0]); }catch(e){} }
+  if(!melhor) for(const vias of caminhosDaRede(a,b,[...ex,...exR],5)){ const L=[a,...vias,b]; let k=0; for(let i=1;i<L.length;i++) k+=hav(L[i-1].lat,L[i-1].lon,L[i].lat,L[i].lon); if(k>max) continue; try{ ver((await osrmLimpo(L))[0]); }catch(e){} if(melhor) break; }
+  return melhor||comRest;
+}
+/* tira o "bico" na emenda com o desvio: a rota que sai do ponto (noFim=false), anda, faz o retorno e passa de novo por ele — ou o inverso, na chegada */
+function semBico(raw,noFim){
+  const S=raw.legs.flatMap(l=>l.steps).filter(x=>x.geometry&&x.geometry.coordinates.length>1); if(!S.length) return raw;
+  const pts=S.flatMap((x,k)=>x.geometry.coordinates.map((q,i)=>({q,k,i}))); if(noFim) pts.reverse();
+  const p0=pts[0].q; let L=0, corte=0, tira=0;
+  for(let i=1;i<pts.length;i++){ const a=pts[i-1].q, b=pts[i].q; L+=hav(a[1],a[0],b[1],b[0]); if(L>15) break;
+    if(L>0.5&&segDist([p0[1],p0[0]],[a[1],a[0]],[b[1],b[0]])<0.06){ corte=i; tira=L; } }
+  if(!corte) return raw;
+  const novo=[]; for(const {q,k} of [{q:p0,k:pts[corte].k},...pts.slice(corte)]){ let u=novo[novo.length-1]; if(!u||u.k!==k){ u={k,c:[]}; novo.push(u); } u.c.push(q); }
+  const steps=novo.map(u=>{ if(noFim) u.c.reverse(); let d=0; for(let i=1;i<u.c.length;i++) d+=hav(u.c[i-1][1],u.c[i-1][0],u.c[i][1],u.c[i][0]); return {...S[u.k],distance:d*1000,geometry:{coordinates:u.c}}; }); if(noFim) steps.reverse();
+  const f=Math.max(0,1-tira*1000/raw.distance); return {...raw,distance:raw.distance*f,duration:raw.duration*f,legs:[{distance:raw.distance*f,steps}],geometry:{coordinates:steps.flatMap(x=>x.geometry.coordinates)}};
+}
+/* rotas que usam um desvio verificado: origem → desvio → destino */
+async function rotasPorDesvio(o,d,veic,msg){
+  const out=[];
+  for(const c of desviosAtivos(veic)){
+    const ops=[]; for(let i=0;i<c.nos.length;i++) for(let j=0;j<c.nos.length;j++) if(i!==j){ const T=trechoDesvio(c,i,j), A=pontaDesvio(c.nos[i].nome,T.P[0].c[0]), B=pontaDesvio(c.nos[j].nome,T.P[T.P.length-1].c.slice(-1)[0]); ops.push({T,A,B,est:hav(o.lat,o.lon,A.lat,A.lon)*1.3+T.km+hav(B.lat,B.lon,d.lat,d.lon)*1.3}); }
+    ops.sort((a,b)=>a.est-b.est); let n=0, melhor=null; // testa as melhores combinações de entrada e saída e fica com a mais rápida
+    for(const {T,A,B,est} of ops){ if(n++>=5||est>ops[0].est*1.35+20) break;
+      msg&&msg(`${o.name} → ${d.name}: testando o desvio verificado em campo (${A.name} → ${B.name})…`);
+      let p1=await pernaLivre(o,A,veic); if(!p1) continue; let p2=await pernaLivre(B,d,veic); if(!p2) continue; p1=semBico(p1,true); p2=semBico(p2,false);
+      const Q=[p1,T.raw,p2]; const X={raw:{legs:Q.flatMap(q=>q.legs),distance:Q.reduce((s,q)=>s+q.distance,0),duration:Q.reduce((s,q)=>s+q.duration,0),geometry:{coordinates:Q.flatMap(q=>q.geometry.coordinates)}},desvio:{c,A,B,py:T.py,local:T.local,P:T.P},p1,p2};
+      const t=X.raw.duration/60-T.km*0.25; if(!melhor||t<melhor.t) melhor={t,X}; } // em tempos parecidos, prefere aproveitar mais do trecho verificado
+    if(melhor) out.push(melhor.X);
+  }
+  return out;
+}
+/* link do Google Maps com os pontos do desvio (o Google segue o mesmo caminho verificado) */
+function linkDesvio(o,d,D,p1,p2){
+  const ll=p=>`${(+p[1]).toFixed(5)},${(+p[0]).toFixed(5)}`, nm=p=>encodeURIComponent(p.name+", MS"), W=[];
+  const meio=(raw,frac)=>{ const g=raw.geometry.coordinates; let L=0; const cum=[0]; for(let i=1;i<g.length;i++){ L+=hav(g[i-1][1],g[i-1][0],g[i][1],g[i][0]); cum.push(L); } let i=0; while(i<g.length-1&&cum[i]<L*frac) i++; return g[i]; };
+  if(p1.distance>60000) W.push(ll(meio(p1,.33)),ll(meio(p1,.7)));
+  for(const p of D.P) if(p.py) W.push("-22.38704,-55.79117"); else if(p.g) W.push(...p.g);
+  if(D.P[D.P.length-1].ref==="MS-270"||D.P[0].ref==="MS-270"){ const k=D.P[0].ref==="MS-270"; k?W.splice(p1.distance>60000?2:0,0,"-21.97597,-55.55070"):W.push("-21.97597,-55.55070"); }
+  if(p2.distance>60000) W.push(ll(meio(p2,.5)));
+  return `https://www.google.com/maps/dir/${nm(o)}/${W.slice(0,8).join("/")}/${nm(d)}/data=!4m2!4m1!3e0`;
+}
+/* avisos do desvio para a página da rota e para a resposta ao cidadão */
+function avisosDesvio(R){
+  if(!R.desvio) return []; const {c,A,B,py,local}=R.desvio, L=[`**Desvio verificado em campo (${c.verificado.slice(0,5)}): ${A.name} → ${B.name}.** Cerca de ${Math.round(local)} km de estradas locais: siga o link e a sinalização.`];
+  if(py) L.push(`**Cerca de ${Math.round(py)} km em território paraguaio**, perto da Base Aquidaban. Leve os documentos.`);
+  return L;
+}
 /* ================= rotas de referência (documento "Rotas Alternativas" do BPMRv de 22/12/2026, 14h00) =================
    PREF: pontos de passagem sobre a pista. ROTAS_REF: sequência de pontos de cada alternativa conferida.
    Para incluir uma rota nova: acrescente uma linha em ROTAS_REF (e, se preciso, pontos em PREF).
@@ -1494,11 +1587,12 @@ function caminhosDaRede(o,d,blockPts,n){
 
 /* ---- cálculo das rotas (usado pela Consulta e pelo PDF) ---- */
 /* limites da busca: valem por trajeto e só são usados até aparecer uma alternativa sem interdição */
+const GANHO_DESVIO=20; // minutos de vantagem exigidos do desvio por estrada local em relação a outra rota livre
 const BUSCA={malha:12, rede:12, umPonto:40, doisPontos:60, desvioKm:450, extraRestrita:12, principalRestrita:16};
 const nomeRod=rs=>rs.length>1?rs.slice(0,-1).join(", ")+" e "+rs[rs.length-1]:rs[0];
 async function calcRotas(o,d,veic,msg){
   const cands=[];
-  const add=(raw,via)=>{ const R=analyzeRoute(raw); R.via=via; Object.assign(R,evalRoute(R,veic)); const ig=cands.find(c=>c.sig===R.sig&&Math.abs(c.dist-R.dist)<Math.max(3,R.dist*0.03)); if(!ig) cands.push(R); return R; };
+  const add=(raw,via,desvio)=>{ const R=analyzeRoute(raw); R.via=via; if(desvio) R.desvio=desvio; Object.assign(R,evalRoute(R,veic)); const ig=cands.find(c=>c.sig===R.sig&&Math.abs(c.dist-R.dist)<Math.max(3,R.dist*0.03)); if(!ig) cands.push(R); return R; };
   msg&&msg(`Calculando rotas entre ${o.name} e ${d.name}…`);
   const base=await osrm([o,d],true);
   base.forEach(r=>add(r,null));
@@ -1514,7 +1608,11 @@ async function calcRotas(o,d,veic,msg){
     const tenta=async(pts,via,txt)=>{ n++; msg&&msg(`${o.name} → ${d.name}: procurando alternativas (${n}) ${txt}…`);
       try{ const rr=await osrmLimpo([o,...pts,d]); const R=add(rr[0],via); nomeiaPorRodovias(R); addBlocks(R); return R; }catch(e){ console.warn(e); return null; } };
     // 0) alternativa conferida pelo BPMRv para este trajeto (documento de referência), validada com o boletim atual
-    for(const x of refDoTrajeto(o,d)) if(!livre()) await tenta(x.vias,{name:"rota de referência",lat:x.vias[0].lat,lon:x.vias[0].lon,ref:true,link:x.link},"pela rota de referência do BPMRv");
+    // 0a) desvio verificado em campo: testado sempre, porque costuma ser muito mais curto que a volta pelo asfalto
+    let porDesvio=false;
+    try{ for(const x of await rotasPorDesvio(o,d,veic,msg)){ const R=add(x.raw,{name:"desvio verificado",lat:x.desvio.A.lat,lon:x.desvio.A.lon,link:linkDesvio(o,d,x.desvio,x.p1,x.p2)},x.desvio); nomeiaPorRodovias(R); addBlocks(R); if(R.verdict==="livre") porDesvio=true; } }catch(e){ console.warn("desvio",e); }
+    // 0b) alternativa do documento de referência (também calculada quando o desvio serve, para comparar)
+    for(const x of refDoTrajeto(o,d)) if(!livre()||porDesvio) await tenta(x.vias,{name:"rota de referência",lat:x.vias[0].lat,lon:x.vias[0].lon,ref:true,link:x.link},"pela rota de referência do BPMRv");
     // 1) malha rodoviária do SRE, desviando dos trechos interditados
     { const extra=[]; const vistos=new Set();
       for(let t=0;t<BUSCA.malha&&!chega();t++){
@@ -1552,7 +1650,8 @@ async function calcRotas(o,d,veic,msg){
     }
   }
   const ordV={livre:0,rest:1,bloq:2}, melhor=c=>ordV[c.verdict]<ordV[main.verdict];
-  const others=cands.filter(c=>!c.principal).sort((a,b)=>ordV[a.verdict]-ordV[b.verdict]||a.dur-b.dur);
+  const peso=c=>c.dur+(c.desvio?GANHO_DESVIO:0); // havendo volta livre pelo asfalto, o desvio só é preferido se poupar tempo de verdade
+  const others=cands.filter(c=>!c.principal).sort((a,b)=>ordV[a.verdict]-ordV[b.verdict]||peso(a)-peso(b));
   // sem limite de tamanho quando a principal está interditada: a volta pode ser muito longa, mas é a que existe
   const lim= main.verdict==="bloq" ? Infinity : Math.max(main.dur*4.5,main.dur+150); // minutos
   let keep=others.filter(c=>melhor(c)&&c.dur<=lim).slice(0,3);
@@ -1648,6 +1747,7 @@ function frasePanorama(s){
   if(s.k==="total") return "Sem alternativa livre no boletim";
   if(s.alt.desvioLocal) return "Só pelo desvio no local: siga a sinalização";
   if(muitoLonga(s)) return `Volta muito longa (${Math.round(s.alt.dist)} km). Se possível, adie`;
+  if(s.alt.desvio) return `Desvio verificado em campo: ${vias(s.alt)}`;
   return `Alternativa ${s.alt.verdict==="livre"?"livre":"com atenção"} via ${vias(s.alt)}`;
 }
 const muitoLonga=s=>s.alt&&s.alt.dist>600&&s.alt.dist>5*s.M.dist;
@@ -1750,7 +1850,7 @@ function deckHtml(res,opt){
     if(r.erro){ slides.push(page(HDR+head("pin",eb,nome(r),badge,volta)+`<div class="body"><div class="left">${nota("**Não foi possível calcular esta rota agora.** Ligue **198** antes de viajar.")}</div></div>`+FOOT,"",`rota-${i+1}`)); return; }
     const M=s.M, S=s.S; let left=cartao(M,"Rota principal (mais rápida)",false,s.alt?2:3);
     if(s.alt&&S.desvioLocal) left+=cartao(S,"Rota alternativa <small>(desvio no local)</small>",true,3);
-    else if(s.alt){ const av=avisosEntr(S); if(muitoLonga(s)) av.unshift("**Volta muito longa:** só para quem precisa mesmo ir. Se possível, adie a viagem."); if(S.dist>=450) av.push("**Confirme pelo 198 antes de sair.**");
+    else if(s.alt){ const av=[...avisosDesvio(S),...avisosEntr(S).slice(0,S.desvio?(routeIssues(S).length?0:1):2)]; if(muitoLonga(s)) av.unshift("**Volta muito longa:** só para quem precisa mesmo ir. Se possível, adie a viagem."); if(S.dist>=450) av.push("**Confirme pelo 198 antes de sair.**");
       left+=cartao(S,`Rota alternativa <small>(${trechosDe(S).length} trechos, veja abaixo)</small>`,true,2,av); }
     else if(s.k==="total") left+=nota("**Sem alternativa livre no boletim atual.** Se possível, adie a viagem ou ligue **198** antes de sair.");
     const link=(S.verdict!=="bloq"&&!S.desvioLocal)?gmapsLink(S,r.o,r.d):null;
@@ -1981,7 +2081,7 @@ function deckFitMain(){
 }
 const DECK_FIT_JS="("+deckFitMain.toString()+")();";
 
-window.__APP={ROTAS_REF,PREF,caminhosDaRede,atinge,kmRelativo,kmSaida,faixaKm,rotaPelaMalha,osrmLimpo,bicoEm,legCoords,viaCandidates,jxPool,calcRotas,deckHtml,set BOLX(b){BOL=b},snapItem,afterLoad,parseCard,detectCards,maskChips,geolocate,flags,analyzeRoute,evalRoute,findPlaces,resolvePlace,kmToPos,finishBulletin,readImages,setOCR:f=>OCR=f,get BOL(){return BOL},PLACES};
+window.__APP={DESVIOS,semBico,rotasPorDesvio,trechoDesvio,ROTAS_REF,PREF,caminhosDaRede,atinge,kmRelativo,kmSaida,faixaKm,rotaPelaMalha,osrmLimpo,bicoEm,legCoords,viaCandidates,jxPool,calcRotas,deckHtml,set BOLX(b){BOL=b},snapItem,afterLoad,parseCard,detectCards,maskChips,geolocate,flags,analyzeRoute,evalRoute,findPlaces,resolvePlace,kmToPos,finishBulletin,readImages,setOCR:f=>OCR=f,get BOL(){return BOL},PLACES};
 init();
 initTrj();
 </script>
