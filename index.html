@@ -61,7 +61,7 @@ td img{max-width:330px;border-radius:4px;display:block}
 .leaflet-popup-content{font-size:12.5px;max-width:360px}
 .leaflet-popup-content img{max-width:340px;border-radius:5px;margin-top:5px}
 .num-ic{background:none;border:none}
-.num-ic div{width:24px;height:24px;border-radius:50%;border:2px solid #fff;color:#fff;font-weight:800;font-size:11px;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 4px rgba(0,0,0,.5)}
+.num-ic div{box-sizing:border-box;margin:0;width:24px;height:24px;border-radius:50%;border:2px solid #fff;color:#fff;font-weight:800;font-size:11px;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 4px rgba(0,0,0,.5)}
 .legend{background:#fff;padding:6px 9px;border-radius:7px;font-size:12px;line-height:1.6;box-shadow:0 1px 5px rgba(0,0,0,.3)}
 .pickmode{cursor:crosshair!important}
 .mini{margin-left:auto;padding:3px 8px;font-size:11px;background:#e4e9f2;color:var(--navy);text-transform:none;letter-spacing:0}
@@ -105,7 +105,7 @@ td img{max-width:330px;border-radius:4px;display:block}
 <body>
 <header>
   <div>
-    <h1>Consulta de Rotas × Boletins de Interdição <small style="font-size:.5em;font-weight:600;opacity:.7">v30 · 23/12/2026</small></h1>
+    <h1>Consulta de Rotas × Boletins de Interdição <small style="font-size:.5em;font-weight:600;opacity:.7">v32 · 23/12/2026</small></h1>
     <div class="sub">BPMRv • AGESUL — Rodovias de Mato Grosso do Sul</div>
   </div>
   <div class="em">EMERGÊNCIA 198</div>
@@ -361,30 +361,70 @@ function faixaKm(it){
 }
 /* posição informada pela equipe de campo para ocorrência sem km no boletim */
 const posCampo=it=>{ for(const c of DESVIOS) for(const x of c.contorna) if(x.pos&&x.rod===it.rodovia&&x.rx.test(norm(it.titulo||""))) return {lat:x.pos[0],lon:x.pos[1],prec:"ponte",ref:"posição aproximada, no trecho evitado pelo desvio verificado em campo"}; return null; };
+/* posições do mapa oficial do boletim (pág. 2) para o que o título não permite calcular pelo cadastro do SRE.
+   km: só vale para esse km (±1); pos: [lat, lon] */
+const POS_BOLETIM=[
+  {rod:"BR-487",km:42.6,pos:[-23.2633,-53.9311],ref:"ponte do Rio Amambai na BR-487 (mapa do boletim)"},
+  {rod:"MS-147",rx:/vila rica/,pos:[-22.5799,-54.4578],ref:"Vila Rica x Três Irmãos (mapa do boletim, aproximada)"},
+  {rod:"MS-180",rx:/entr\.? ms-289 x iguatemi/,pos:[-23.2068,-54.4847],ref:"trecho Entr. MS-289 x Iguatemi (mapa do boletim, aproximada)"},
+  {rod:"MS-489",rx:/navirai x porto caiua/,soMapa:true,pos:[-23.3014,-53.7849],ref:"trecho Naviraí x Porto Caiuá (mapa do boletim, aproximada)"}];
+function posBoletim(it){ const n=norm(it.titulo||""), km=it.km==null||it.km===""?null:numBR(it.km);
+  return POS_BOLETIM.find(p=>p.rod===it.rodovia&&(p.km!=null?km!=null&&Math.abs(km-p.km)<=1:km==null&&p.rx.test(n)))||null; }
+/* número com ponto ou vírgula decimal; NaN vira null */
+function numBR(v){ if(v==null||v==="") return null; const n=typeof v==="number"?v:Number(String(v).trim().replace(/\s/g,"").replace(",",".")); return Number.isFinite(n)?n:null; }
+/* [lat, lng] em graus (EPSG:4326) prontos para o Leaflet; inválido ou fora de faixa → null; par invertido [lng, lat] em MS → corrigido */
+function toLL(lat,lon){ let a=numBR(lat), b=numBR(lon); if(a==null||b==null) return null;
+  if(a<=-49&&a>=-60&&b>=-25.5&&b<=-16) [a,b]=[b,a];
+  return Math.abs(a)<=85.05&&Math.abs(b)<=180 ? [a,b] : null; }
+/* onde o marcador é desenhado (posição real); it.lat/it.lon continua sendo o ponto usado na análise das rotas */
+const posMapa=it=>toLL(it.mLat,it.mLon)||toLL(it.lat,it.lon);
+const GV=3; // versão do cálculo de posições: ao mudar, os boletins já guardados no navegador são reposicionados
+function reposiciona(b){ if(!b||b.gv===GV) return false; b.items.forEach(i=>{ corrigeRodovia(i); if(!i.manual){ i.lat=i.lon=null; i.mLat=i.mLon=null; i.seg=undefined; i.snap=false; placeItem(i); } }); b.gv=GV; return true; }
 function geolocate(it){
+  const g=geolocaliza(it), km=numBR(it.km); if(!g) return g;
+  const pb=posBoletim(it); if(pb&&pb.soMapa) return {...g,mapa:{lat:pb.pos[0],lon:pb.pos[1],ref:pb.ref}};
+  // a análise de rotas afasta 3 km o ponto colado na cidade (kmSaida); no mapa ele fica no km informado
+  if(it.saida&&km!=null){ const p=kmToPos(it.rodovia,km); if(p) return {...g,mapa:{lat:p.lat,lon:p.lon,ref:p.ref,seg:p.seg}}; }
+  // ponte citada no título que o cadastro registra na rodovia vizinha (mesmo rio, mesmo km)
+  const m=/ponte (?:do |da |sobre o )?rio ([A-Za-zÀ-ú]{4,})/i.exec(it.titulo||"");
+  if(m&&km!=null&&g.prec!=="ponte"){ const w=norm(m[1]); let best=null;
+    for(const [rd,L] of Object.entries(DATA.ANCH)) for(const a of L) if(rd!==it.rodovia&&a[4]==="oae"&&a[1]!=null&&norm(a[3]).split(" ").includes(w)&&Math.abs(a[0]-km)<1){ const d=hav(a[1],a[2],g.lat,g.lon); if(d<25&&(!best||d<best.d)) best={d,a,rd}; }
+    if(best) return {...g,mapa:{lat:best.a[1],lon:best.a[2],ref:`${best.a[3]} (cadastro SRE, ${best.rd} km ${fmtNum(best.a[0])})`}}; }
+  return g;
+}
+function geolocaliza(it){
+  it.saida=false;
   const pc=posCampo(it); if(pc){ it.kmRel=null; it.faixa=null; return pc; }
+  const pb=posBoletim(it); if(pb&&!pb.soMapa){ it.kmRel=null; it.faixa=null; return {lat:pb.pos[0],lon:pb.pos[1],prec:pb.km!=null?"ponte":"local",ref:pb.ref}; }
   const road=it.rodovia, title=it.titulo||"", full=(it.titulo||"")+" "+(it.texto||"");
   const A=DATA.ANCH[road]||[];
-  let kr=kmRelativo(it); if(kr==null) kr=kmSaida(it); it.kmRel=kr; it.faixa=faixaKm(it);
+  it.faixa=faixaKm(it); let kr=kmRelativo(it); if(kr==null&&!it.faixa){ kr=kmSaida(it); it.saida=kr!=null; } it.kmRel=kr; // "Km 118 a 131" fica no meio do trecho
   const km = kr!=null ? kr : it.km!=null&&it.km!=="" ? parseFloat(String(it.km).replace(",",".")) : null;
   // 1) ponte / rio pelo nome (cadastro de OAEs do SRE)
   const rx=/(?:ponte|rio|c[óo]rrego|ribeir[ãa]o)\s+(?:do |da |de |sobre o )?(?:rio |c[óo]rrego )?([A-Za-zÀ-ú]{4,})/gi; let m;
   const oaes=A.filter(a=>a[4]==="oae");
   while((m=rx.exec(title))){
     const w=norm(m[1]); if(["madeira","concreto","sobre","preta"].includes(w)) continue;
+    if(km!=null&&/(ap[óo]s|depois d[eo]|antes d[eo])( o)?\s*$/i.test(title.slice(0,m.index))) continue; // "ponte após o Rio X" não é a ponte do Rio X: vale o km
     let c=oaes.filter(a=>norm(a[3]).split(" ").includes(w));
     if(/rio\s/i.test(m[0])&&c.some(a=>norm(a[3]).includes("rio "+w))) c=c.filter(a=>norm(a[3]).includes("rio "+w));
     if(c.length){
       if(km!=null) c.sort((a,b)=>Math.abs(a[0]-km)-Math.abs(b[0]-km));
       const a=c[0]; if(km==null||Math.abs(a[0]-km)<30)
         return {lat:a[1],lon:a[2],prec:"ponte",ref:`${a[3]} (km ${fmtNum(a[0])}, cadastro SRE)`};
+      // km contado de outra origem: vale a ponte, se ela estiver no trecho citado (ex.: Caarapó x Amambai)
+      const Q=findPlaces(title).map(p=>placeKmOnRoad(road,p)).filter(k=>k!=null), e=Q.length>=2&&c.find(a=>a[0]>=Math.min(Q[0],Q[1])-1&&a[0]<=Math.max(Q[0],Q[1])+1);
+      if(e&&(km<Math.min(Q[0],Q[1])-5||km>Math.max(Q[0],Q[1])+5)) return {lat:e[1],lon:e[2],prec:"ponte",ref:`${e[3]} (km ${fmtNum(e[0])}, cadastro SRE)`};
     }
   }
   // 2) km
   if(km!=null){ const p=kmToPos(road,km); if(p) return p; }
   // 3) localidades do título
   const tryPlaces=(txt,prec)=>{
-    const P=findPlaces(txt); if(!P.length) return null;
+    let P=findPlaces(txt); if(!P.length||!road) return null;
+    const pt=/(?:perto|pr[óo]xim[oa]) (?:de|do|da|a|ao) ([^•;,()]+)/i.exec(txt), pp=pt&&findPlaces(pt[1])[0]; if(pp) P=[pp]; // "A x B • perto de B" → em B, não no meio
+    // cidade ou fazenda de mesmo nome longe da rodovia: melhor sem posição do que no lugar errado
+    const longe=p=>A.length>0&&!A.some(a=>a[1]!=null&&hav(a[1],a[2],p.lat,p.lon)<(prec==="aprox"?35:60)); if(P.slice(0,2).some(longe)) return null;
     if(P.length>=2){
       const k1=placeKmOnRoad(road,P[0]), k2=placeKmOnRoad(road,P[1]);
       if(k1!=null&&k2!=null&&Math.abs(k1-k2)<150){ const p=kmToPos(road,(k1+k2)/2); if(p) return {...p,prec,ref:`entre ${P[0].name} e ${P[1].name} (meio do trecho)`}; }
@@ -408,11 +448,26 @@ function digRod(pref,d){ // três dígitos da rodovia; se o OCR leu um caractere
 const fixDig=d=>d.replace(/[Il|]/g,"1").replace(/[Oo]/g,"0").replace(/[Ss]/g,"5").replace(/[Zz]/g,"2");
 function roadFrom(t){ const m=ROAD_RX.exec(t||""); if(!m) return null; const p=m[1].toUpperCase().replace(/\s/g,""); return (p.startsWith("B")||p==="8R"?"BR":"MS")+"-"+m[2]; }
 
+/* número da rodovia no início do título com sujeira do OCR ("MS-38&4" → "MS-384"); sem sujeira, devolve a linha como está */
+const SUJO=/^(\W{0,4}(?:M\s?S|M5|NS|WS|H5|B\s?R|8R|B8)\s*[-–—.:_~]?\s*)([0-9][^\s•·]{1,5})(?=\s|[•·]|$)/i;
+function limpaRod(l){
+  const m=SUJO.exec(l||""); if(!m||!/[^0-9A-Za-z|.,;:]/.test(m[2])) return l;
+  const pr=/^\W*(b|8)/i.test(m[1])?"BR":"MS", so=t=>t.replace(/[^0-9IlOoSsZz|]/g,""), ops=[so(m[2]),so(m[2].replace(/[&%$§@]/g,"8"))].filter(t=>t.length===3||t.length===4).map(t=>digRod(pr,t));
+  const n=ops.find(t=>DATA.ANCH[pr+"-"+t]); return n?m[1]+n+l.slice(m[0].length):l;
+}
+/* boletim já lido com esse erro: devolve a rodovia certa ao cartão e recoloca no título a que tinha sido tirada dele */
+function corrigeRodovia(it){
+  const t=it.titulo||"", l=limpaRod(t); if(l===t) return; const m=ROAD_START.exec(l); if(!m) return;
+  const pr=/^b|^8/i.test(m[1])?"BR":"MS", nova=pr+"-"+digRod(pr,m[2]), velha=it.rodovia;
+  it.titulo=l.slice(m[0].length).replace(/^[\s.•·\-–]+/,""); if(velha&&velha!==nova) it.titulo=it.titulo.replace(/(Entr\.?)(?=\s+(?:x\s|•|\/)|\s*$)/i,"$1 "+velha);
+  it.rodovia=nova; it.km=parseKm(it.titulo); it.verificar=false;
+}
 function parseCard(text,cor,secao,numero){
-  let lines=text.split("\n").map(s=>s.replace(/\s+/g," ").trim()).filter(Boolean);
+  let lines=text.split("\n").map(s=>limpaRod(s.replace(/\s+/g," ").trim())).filter(Boolean);
   // a rodovia do cartão é a do início do título (1ª ou 2ª linha); nunca a citada na descrição
   let i0=lines.slice(0,2).findIndex(l=>ROAD_START.test(l));
-  if(i0<0) i0=lines.slice(0,1).findIndex(l=>ROAD_RX.test(l));
+  // no meio da linha ("Entr. MS-164 x …") é outra rodovia: sem leitura segura, o cartão é relido e, se preciso, vai para "Revisar"
+  if(i0<0) i0=lines.slice(0,1).findIndex(l=>{ const m=ROAD_RX.exec(l); return m&&!/entr/i.test(l.slice(0,m.index))&&(m.index<4||!/^\W{0,4}(M\s?S|B\s?R)\s*[-–—]/i.test(l)); });
   if(i0<0) return null;
   lines=lines.slice(i0);
   const ms=ROAD_START.exec(lines[0]);
@@ -446,7 +501,7 @@ function flags(it){
   const desvio=/(desvio (esta )?transitavel|desvios?:|desvio lateral|desvio pela|desvio por)/.test(t) && !/sem desvio/.test(t.replace(/sem desvio[^.]*vicinal/,""));
   return {soLeves,desvio};
 }
-function placeItem(it){ const g=geolocate(it); it.snap=false; if(g){it.lat=g.lat;it.lon=g.lon;it.prec=g.prec;it.ref=g.ref;it.seg=g.seg||null;} else {it.lat=it.lon=null;it.prec="";it.ref="";it.seg=null;} }
+function placeItem(it){ const g=geolocate(it); it.snap=false; const mp=g&&g.mapa; it.mLat=mp?mp.lat:null; it.mLon=mp?mp.lon:null; it.mRef=mp?mp.ref:null; it.mT=mp&&mp.seg&&g.seg&&String(mp.seg.a)===String(g.seg.a)&&String(mp.seg.b)===String(g.seg.b)?mp.seg.t:null; if(g){it.lat=g.lat;it.lon=g.lon;it.prec=g.prec;it.ref=g.ref;it.seg=g.seg||null;} else {it.lat=it.lon=null;it.prec="";it.ref="";it.seg=null;} }
 /* Ajusta o ponto ao traçado real da rodovia: traça a rota entre as duas referências (pontes, cidades,
    entroncamentos) e posiciona a ocorrência na fração correspondente ao km, ao longo da estrada. */
 async function snapItem(it){
@@ -456,9 +511,16 @@ async function snapItem(it){
   const R=analyzeRoute(raw[0]);
   const tot=R.segs.reduce((x,y)=>x+y.dist,0)||1, onRoad=R.segs.filter(x=>x.refs.includes(it.rodovia)).reduce((x,y)=>x+y.dist,0);
   const share=onRoad/tot, okLen= span? R.dist<=1.4*span+5 : true;
-  if(!(share>=0.5 || (share>=0.2&&okLen&&span))){ it.snap="fora"; return false; }
+  const vale=share>=0.5 || (share>=0.2&&okLen&&span);
+  // estrada sem número no serviço de rotas: se o comprimento bate com o do cadastro, o traçado serve para desenhar o marcador (a análise das rotas não muda)
+  const soMapa=!vale&&span&&!it.mRef&&Math.abs(R.dist-span)<=Math.max(1,0.12*span)&&!R.roads.some(x=>x.key!==it.rodovia&&x.dist>0.3*R.dist);
+  if(!vale&&!soMapa){ it.snap="fora"; return false; }
   const g=R.geom; let L=0; const cum=[0];
   for(let i=1;i<g.length;i++){ L+=hav(g[i-1][0],g[i-1][1],g[i][0],g[i][1]); cum.push(L); }
+  if(g.length<2||L<0.05){ it.snap="fora"; return false; }
+  const em=q=>{ const alvo=Math.max(0,Math.min(1,q))*L; let j=1; while(j<g.length-1&&cum[j]<alvo) j++; const h=cum[j]>cum[j-1]?(alvo-cum[j-1])/(cum[j]-cum[j-1]):0; return [g[j-1][0]+h*(g[j][0]-g[j-1][0]),g[j-1][1]+h*(g[j][1]-g[j-1][1])]; };
+  if(soMapa){ [it.mLat,it.mLon]=em(t); it.snap="fora"; it.ref+=" — ajustado ao traçado da estrada"; return true; }
+  if(it.mT!=null) [it.mLat,it.mLon]=em(it.mT);
   const target=Math.max(0,Math.min(1,t))*L; let i=1; while(i<g.length-1&&cum[i]<target) i++;
   const f=cum[i]>cum[i-1]?(target-cum[i-1])/(cum[i]-cum[i-1]):0;
   it.lat=g[i-1][0]+f*(g[i][0]-g[i-1][0]); it.lon=g[i-1][1]+f*(g[i][1]-g[i-1][1]);
@@ -632,7 +694,7 @@ async function readImages(files,onProg,onStatus){
 const PV=4; // versão do leitor de boletins
 let BOL=null; // {data,hora,origem,items,meta}
 function finishBulletin(b){
-  for(const it of b.items){ if(it.lat==null&&!it.manual) placeItem(it); }
+  reposiciona(b); for(const it of b.items){ if(it.lat==null&&!it.manual) placeItem(it); }
   BOL=b; SEQ=Math.max(1,...b.items.map(i=>i.id+1));
   saveBol(); renderBulletin(); drawItems();
 }
@@ -859,26 +921,29 @@ function initMap(){
   useBase(Math.max(0,order.indexOf(saved)));
   L.control.layers(bases,null,{position:"topright"}).addTo(map);
   map.on("baselayerchange",e=>{ cur=order.indexOf(e.name); try{localStorage.setItem("bpmrv_base",e.name);}catch(_){} });
+  // o Leaflet só percebe mudança de tamanho da janela; aqui ele passa a acompanhar também o painel do mapa
+  if(typeof ResizeObserver!=="undefined"){ let rz; new ResizeObserver(()=>{ clearTimeout(rz); rz=setTimeout(()=>map.invalidateSize({pan:false}),120); }).observe($("map")); }
+  document.addEventListener("visibilitychange",()=>{ if(!document.hidden) map.invalidateSize({pan:false}); });
   layRoutes=L.layerGroup().addTo(map); layItems=L.layerGroup().addTo(map); layEnds=L.layerGroup().addTo(map);
   const lg=L.control({position:"bottomleft"});
   lg.onAdd=()=>{const d=L.DomUtil.create("div","legend");d.innerHTML=`<span class="dot" style="background:${COR.total}"></span>Interdição total<br><span class="dot" style="background:${COR.parcial}"></span>Parcial / atenção<br><span class="dot" style="background:${COR.liberado}"></span>Liberado<br><span style="display:inline-block;width:18px;border-top:4px solid #1f6fd1;vertical-align:middle;margin-right:4px"></span>Rota selecionada`;return d;};
   lg.addTo(map);
-  map.on("click",e=>{ if(pickFor==null) return; const it=BOL.items.find(i=>i.id===pickFor); if(it){it.lat=e.latlng.lat;it.lon=e.latlng.lng;it.prec="manual";it.ref="posicionado manualmente";it.manual=true;} endPick(); finishBulletin(BOL); openModal(); });
+  map.on("click",e=>{ if(pickFor==null) return; const it=BOL.items.find(i=>i.id===pickFor); if(it){it.lat=e.latlng.lat;it.lon=e.latlng.lng;it.mLat=it.mLon=it.mRef=null;it.prec="manual";it.ref="posicionado manualmente";it.manual=true;} endPick(); finishBulletin(BOL); openModal(); });
 }
 function endPick(){ pickFor=null; $("hint").style.display="none"; $("map").classList.remove("pickmode"); }
 function popupHtml(it){
   return `<b>${esc(it.rodovia)}</b>${it.numero?` <span class="mut">(nº ${esc(it.numero)} no boletim)</span>`:""}<br>
   <span class="badge" style="background:${COR[it.status]}">${STLAB[it.status]}</span><br>
   <b>${esc(it.titulo)}</b><br>${esc(it.texto)}
-  <div class="mut" style="margin-top:4px">Posição: ${esc(it.ref||"—")}</div>${it.thumb?`<img src="${it.thumb}">`:""}`;
+  <div class="mut" style="margin-top:4px">Posição: ${esc(it.mRef||it.ref||"—")}</div>${it.thumb?`<img src="${it.thumb}">`:""}`;
 }
 function drawItems(){
   if(!map||!BOL) return; layItems.clearLayers();
   for(const it of BOL.items){
-    if(it.lat==null) continue;
+    const ll=posMapa(it); if(!ll) continue; // sem coordenada válida não desenha
     const lbl=it.numero||(it.status==="liberado"?"✓":"!");
-    const ic=L.divIcon({className:"num-ic",html:`<div style="background:${COR[it.status]};${it.status==="atencao"?"color:#1b1b1b;":""}">${esc(lbl)}</div>`,iconSize:[24,24],iconAnchor:[12,12]});
-    L.marker([it.lat,it.lon],{icon:ic,zIndexOffset:it.status==="total"?500:it.status==="liberado"?0:300}).bindPopup(popupHtml(it),{maxWidth:380}).addTo(layItems);
+    const ic=L.divIcon({className:"num-ic",html:`<div style="background:${COR[it.status]};${it.status==="atencao"?"color:#1b1b1b;":""}">${esc(lbl)}</div>`,iconSize:[24,24],iconAnchor:[12,12],popupAnchor:[0,-12]}); // círculo: a coordenada é o centro
+    L.marker(ll,{icon:ic,zIndexOffset:it.status==="total"?500:it.status==="liberado"?0:300}).bindPopup(popupHtml(it),{maxWidth:380}).addTo(layItems);
   }
 }
 
@@ -1098,7 +1163,7 @@ function drawRoutes(){
   const S=RES.routes[SELR];
   L.polyline(S.geom,{color:"#fff",weight:9,opacity:.9}).addTo(layRoutes);
   const pl=L.polyline(S.geom,{color:vc[S.verdict]==="#1f6fd1"?"#1f6fd1":vc[S.verdict],weight:5.5}).addTo(layRoutes);
-  for(const [p,t] of [[RES.o,"Origem"],[RES.d,"Destino"]]) L.marker([p.lat,p.lon]).bindTooltip(`${t}: ${p.name}`,{permanent:true,direction:"top",offset:[-14,-10]}).addTo(layEnds);
+  for(const [p,t] of [[RES.o,"Origem"],[RES.d,"Destino"]]) L.marker([p.lat,p.lon]).bindTooltip(`${t}: ${p.name}`,{permanent:true,direction:"top",offset:[-16,-10]}).addTo(layEnds);
   map.fitBounds(pl.getBounds(),{padding:[40,40]});
 }
 function buildResponse(){
@@ -1154,7 +1219,7 @@ function openModal(){
      <td><input data-f="rodovia" value="${esc(it.rodovia)}" style="width:80px"><br><input data-f="km" value="${esc(fmtNum(it.km))}" placeholder="km" style="width:80px;margin-top:4px"></td>
      <td><input data-f="titulo" value="${esc(it.titulo)}"><textarea data-f="texto" style="margin-top:4px">${esc(it.texto)}</textarea></td>
      <td>${it.thumb?`<img src="${it.thumb}">`:'<span class="mut">—</span>'}</td>
-     <td style="min-width:170px">${it.lat!=null?`<span class="dot" style="background:${COR[it.status]}"></span>${esc(it.ref)}<br><span class="mut">${it.lat.toFixed(4)}, ${it.lon.toFixed(4)} (${esc(it.prec)})</span>`:'<b style="color:#b3261e">sem posição</b>'}
+     <td style="min-width:170px">${it.lat!=null?`<span class="dot" style="background:${COR[it.status]}"></span>${esc(it.mRef||it.ref)}<br><span class="mut">${(posMapa(it)||[it.lat,it.lon]).map(v=>v.toFixed(4)).join(", ")} (${esc(it.prec)})</span>`:'<b style="color:#b3261e">sem posição</b>'}
         <div class="row" style="margin-top:4px"><button class="sec" data-a="pick">Posicionar</button><button class="sec" data-a="auto" title="Recalcular pela rodovia/km/localidade">Auto</button></div></td>
      <td><button class="sec" data-a="del" title="Excluir">✕</button></td></tr>`;
   }
@@ -1175,7 +1240,7 @@ function bindModal(){
     const a=e.target.dataset.a; if(!a) return; const tr=e.target.closest("tr"); const it=BOL.items.find(i=>i.id===+tr.dataset.id);
     if(a==="del"){ if(confirm("Excluir esta ocorrência da lista?")){ BOL.items=BOL.items.filter(i=>i!==it); finishBulletin(BOL); openModal(); } }
     if(a==="auto"){ it.manual=false; placeItem(it); finishBulletin(BOL); openModal(); snapItem(it).then(()=>{saveBol();drawItems();openModal();}); }
-    if(a==="pick"){ pickFor=it.id; $("modal").style.display="none"; $("hint").style.display="block"; $("map").classList.add("pickmode"); if(it.lat!=null) map.setView([it.lat,it.lon],10); }
+    if(a==="pick"){ pickFor=it.id; $("modal").style.display="none"; $("hint").style.display="block"; $("map").classList.add("pickmode"); const ll=posMapa(it); if(ll) map.setView(ll,10); }
   });
   $("btnClose").onclick=()=>$("modal").style.display="none";
   $("btnAdd").onclick=()=>{ BOL.items.unshift(mkItem({secao:"estadual",status:"total",rodovia:"MS-",titulo:"",texto:"",manual:false})); openModal(); };
@@ -1213,7 +1278,7 @@ function init(){
   $("btnGmOpen").onclick=()=>{ if(GMURL) window.open(GMURL,"_blank","noopener"); };
   $("btnGmCopy").onclick=()=>{ if(!GMURL) return; navigator.clipboard&&navigator.clipboard.writeText(GMURL); $("btnGmCopy").textContent="✓ Link copiado"; setTimeout(()=>$("btnGmCopy").textContent="🔗 Copiar só o link",1500); };
   $("btnCopy").onclick=()=>{ $("resp").select(); navigator.clipboard?navigator.clipboard.writeText($("resp").value):document.execCommand("copy"); $("btnCopy").textContent="✓ Copiado"; setTimeout(()=>$("btnCopy").textContent="📋 Copiar texto",1500); };
-  try{ const st=localStorage.getItem("bpmrv_bol_atual"); if(st){ const b=JSON.parse(st); if(b.pv===PV){ b.items=b.items.map(i=>mkItem(i)); BOL=b; renderBulletin(); drawItems(); } else localStorage.removeItem("bpmrv_bol_atual"); } }catch(e){}
+  try{ const st=localStorage.getItem("bpmrv_bol_atual"); if(st){ const b=JSON.parse(st); if(b.pv===PV){ b.items=b.items.map(i=>mkItem(i)); const mudou=reposiciona(b); BOL=b; renderBulletin(); drawItems(); if(mudou){ saveBol(); afterLoad(); } } else localStorage.removeItem("bpmrv_bol_atual"); } }catch(e){}
   if(CFG.url){ syncDrive(false); }
   else if(BOL){ UI.ok(`Carregado: ${bolLabel(BOL)}`,"Último boletim lido neste computador. Configure o Google Drive (⚙) para atualizar automaticamente."); afterLoad(); }
   else UI.idle("Nenhum boletim carregado","Clique em ⚙ Configurar para ligar a pasta do Google Drive, ou use uma pasta do computador (abaixo).");
@@ -1318,7 +1383,7 @@ function importTrj(file){
 
 
 /* ---- rota pela malha do SRE: caminho pelas rodovias que evita os trechos interditados do boletim ---- */
-const APP_VER="v30 · 23/12/2026";
+const APP_VER="v32 · 23/12/2026";
 let MALHA=null;
 function montaMalha(){
   if(MALHA) return MALHA;
@@ -2100,7 +2165,7 @@ function deckFitMain(){
 }
 const DECK_FIT_JS="("+deckFitMain.toString()+")();";
 
-window.__APP={DESVIOS,semBico,rotasPorDesvio,trechoDesvio,ROTAS_REF,PREF,caminhosDaRede,atinge,kmRelativo,kmSaida,faixaKm,rotaPelaMalha,osrmLimpo,bicoEm,legCoords,viaCandidates,jxPool,calcRotas,deckHtml,set BOLX(b){BOL=b},snapItem,afterLoad,parseCard,detectCards,maskChips,geolocate,flags,analyzeRoute,evalRoute,findPlaces,resolvePlace,kmToPos,finishBulletin,readImages,setOCR:f=>OCR=f,get BOL(){return BOL},PLACES};
+window.__APP={limpaRod,corrigeRodovia,toLL,posMapa,reposiciona,DESVIOS,semBico,rotasPorDesvio,trechoDesvio,ROTAS_REF,PREF,caminhosDaRede,atinge,kmRelativo,kmSaida,faixaKm,rotaPelaMalha,osrmLimpo,bicoEm,legCoords,viaCandidates,jxPool,calcRotas,deckHtml,set BOLX(b){BOL=b},snapItem,afterLoad,parseCard,detectCards,maskChips,geolocate,flags,analyzeRoute,evalRoute,findPlaces,resolvePlace,kmToPos,finishBulletin,readImages,setOCR:f=>OCR=f,get BOL(){return BOL},PLACES};
 init();
 initTrj();
 </script>
