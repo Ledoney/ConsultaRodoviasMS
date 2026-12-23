@@ -105,7 +105,7 @@ td img{max-width:330px;border-radius:4px;display:block}
 <body>
 <header>
   <div>
-    <h1>Consulta de Rotas × Boletins de Interdição <small style="font-size:.5em;font-weight:600;opacity:.7">v32 · 23/12/2026</small></h1>
+    <h1>Consulta de Rotas × Boletins de Interdição <small style="font-size:.5em;font-weight:600;opacity:.7">v33 · 23/12/2026</small></h1>
     <div class="sub">BPMRv • AGESUL — Rodovias de Mato Grosso do Sul</div>
   </div>
   <div class="em">EMERGÊNCIA 198</div>
@@ -378,7 +378,7 @@ function toLL(lat,lon){ let a=numBR(lat), b=numBR(lon); if(a==null||b==null) ret
   return Math.abs(a)<=85.05&&Math.abs(b)<=180 ? [a,b] : null; }
 /* onde o marcador é desenhado (posição real); it.lat/it.lon continua sendo o ponto usado na análise das rotas */
 const posMapa=it=>toLL(it.mLat,it.mLon)||toLL(it.lat,it.lon);
-const GV=3; // versão do cálculo de posições: ao mudar, os boletins já guardados no navegador são reposicionados
+const GV=4; // versão do cálculo de posições: ao mudar, os boletins já guardados no navegador são reposicionados
 function reposiciona(b){ if(!b||b.gv===GV) return false; b.items.forEach(i=>{ corrigeRodovia(i); if(!i.manual){ i.lat=i.lon=null; i.mLat=i.mLon=null; i.seg=undefined; i.snap=false; placeItem(i); } }); b.gv=GV; return true; }
 function geolocate(it){
   const g=geolocaliza(it), km=numBR(it.km); if(!g) return g;
@@ -457,6 +457,7 @@ function limpaRod(l){
 }
 /* boletim já lido com esse erro: devolve a rodovia certa ao cartão e recoloca no título a que tinha sido tirada dele */
 function corrigeRodovia(it){
+  it.titulo=(it.titulo||"").replace(/^[&%$§@#]\d{0,2}(?=\s*•)/,"").replace(/^[\s.•·]+/,"");
   const t=it.titulo||"", l=limpaRod(t); if(l===t) return; const m=ROAD_START.exec(l); if(!m) return;
   const pr=/^b|^8/i.test(m[1])?"BR":"MS", nova=pr+"-"+digRod(pr,m[2]), velha=it.rodovia;
   it.titulo=l.slice(m[0].length).replace(/^[\s.•·\-–]+/,""); if(velha&&velha!==nova) it.titulo=it.titulo.replace(/(Entr\.?)(?=\s+(?:x\s|•|\/)|\s*$)/i,"$1 "+velha);
@@ -481,7 +482,7 @@ function parseCard(text,cor,secao,numero){
     if((/(\sx|\/|[-–•·«+])$/i.test(pv)||/(^|\s)(de|do|da|e|ao|a)$/i.test(pv)) || (l.length<40 && !/[.;:]/.test(l) && !/[.;]$/.test(pv))) { tl.push(l); k++; }
     else break;
   }
-  const titulo=(ms?tl.join(" "):tl.join(" ").replace(ROAD_RX,"")).replace(/(\d)\.\s/g,"$1 • ").replace(/\s[-–]\s?\.\s/g," • ").replace(/^[\s.•·\-–]+/,"").replace(/\s*[•·«»+]\s*/g," • ").replace(/\s\.\s/g," • ").replace(/\s-\s/g," • ").trim();
+  const titulo=(ms?tl.join(" "):tl.join(" ").replace(ROAD_RX,"")).replace(/(\d)\.\s/g,"$1 • ").replace(/\s[-–]\s?\.\s/g," • ").replace(/^[\s.•·\-–]+/,"").replace(/\s*[•·«»+]\s*/g," • ").replace(/\s\.\s/g," • ").replace(/\s-\s/g," • ").replace(/^[&%$§@#]\d{0,2}(?=\s*•)/,"").replace(/^[\s.•·\-–]+/,"").trim();
   const texto=lines.slice(k).join(" ").replace(/^[ÀAÁ⚠]\s(?=[A-Z])/,"").replace(/\s[ÀA]\s(?=[A-Z][a-z])/," ").trim();
   let status;
   if(secao==="liberado"||cor==="green") status="liberado";
@@ -1046,6 +1047,9 @@ function atinge(R,it){
   return best==null?null:{d:best};
 }
 const cidadeDe=p=>{ let m=1e9; for(const v of Object.values(DATA.MUN)){ const d=hav(p[0],p[1],v[0],v[1]); if(d<m) m=d; } return m; };
+/* cartão da seção de atenção cujo texto diz que não se passa: continua tratado como restrição */
+const semTrafego=it=>/\binterditad|intransitave|sem (condicoes de )?trafego|trafego (interrompido|suspenso)/.test(norm((it.titulo||"")+" "+(it.texto||"")).replace(/(nao|sem) (esta )?interditad[ao]s?/g,""));
+const cautelas=R=>R.issues.filter(i=>i.sev==="caut"&&i.rel==="on");
 function evalRoute(R,veic){
   const issues=[];
   const roadSet=new Set(R.segs.flatMap(s=>s.refs));
@@ -1071,6 +1075,8 @@ function evalRoute(R,veic){
     const f=flags(it);
     let sev;
     if(it.status==="liberado") sev="info";
+    // ponto de atenção: a via permite o trânsito, com cautela. Aparece no aviso, mas não desvia nem encarece a rota
+    else if(it.status==="atencao"&&!semTrafego(it)&&!(veic==="pesado"&&f.soLeves)) sev="caut";
     else if(rel==="near") sev="aviso";
     else if(rel==="nopos") sev="aviso";
     else if(it.status==="total") sev = "bloq"; // interdição total é sempre interdição, mesmo com desvio informado (o desvio aparece como observação)
@@ -1078,7 +1084,7 @@ function evalRoute(R,veic){
     else sev="rest";
     issues.push({it,rel,sev,d,f});
   }
-  const ord={bloq:0,rest:1,aviso:2,info:3}; issues.sort((a,b)=>ord[a.sev]-ord[b.sev]);
+  const ord={bloq:0,rest:1,aviso:2,caut:3,info:4}; issues.sort((a,b)=>ord[a.sev]-ord[b.sev]);
   const verdict= issues.some(i=>i.sev==="bloq")?"bloq": issues.some(i=>i.sev==="rest"||i.sev==="aviso")?"rest":"livre";
   return {issues,verdict};
 }
@@ -1134,10 +1140,10 @@ const VB={livre:"b-livre",rest:"b-rest",bloq:"b-bloq"};
 function roadsTxt(R){ return R.roads.map(x=>`${x.key} (${Math.round(x.dist)} km)`).join(" → ")||"vias sem denominação"; }
 function issueLine(i){
   const it=i.it, cls=i.sev==="bloq"?"t":i.sev==="info"?"l":i.sev==="aviso"?"v":"p";
-  let pre={bloq:"⛔",rest:"⚠️",aviso:"🔎",info:"✅"}[i.sev];
-  let extra="";
-  if(i.rel==="near") extra=" <i>(ocorrência em via próxima ao trajeto — verificar)</i>";
-  if(i.rel==="nopos") extra=" <i>(rodovia do trajeto; posição não identificada — verificar)</i>";
+  let pre={bloq:"⛔",rest:"⚠️",aviso:"🔎",caut:"⚠️",info:"✅"}[i.sev];
+  let extra=i.sev==="caut"?" <b>Trânsito permitido, com cautela.</b>":"";
+  if(i.rel==="near") extra+=" <i>(ocorrência em via próxima ao trajeto — verificar)</i>";
+  if(i.rel==="nopos") extra+=" <i>(rodovia do trajeto; posição não identificada — verificar)</i>";
   if(i.f.desvio&&it.status==="total") extra+=" <i>(há desvio informado)</i>";
   return `<div class="iss ${cls}">${pre} <b>${esc(it.rodovia)}</b> ${esc(it.titulo)} — ${esc(it.texto)}${extra}</div>`;
 }
@@ -1177,16 +1183,17 @@ function buildResponse(){
   L_.push("");
   const desc=(R)=>`${roadsTxt(R)} – cerca de ${Math.round(R.dist)} km`;
   const lst=(R)=>R.issues.filter(i=>i.sev!=="info"&&i.rel==="on").map(i=>`• ${i.it.rodovia}${i.it.titulo?" – "+i.it.titulo:""}: ${i.it.texto}${i.f.desvio&&i.it.status==="total"?" (há desvio informado no local)":""}`);
+  const cautela=R=>{ const c=lst({issues:cautelas(R)}); if(c.length){ L_.push("⚠️ Pontos de atenção no trajeto (trânsito permitido, com cautela):"); c.forEach(x=>L_.push(x)); } };
   if(M.verdict==="livre"){
     L_.push(`✅ Rota principal: ${desc(M)}.`);
-    L_.push(`Não há interdições registradas no boletim neste trajeto.`);
+    L_.push(`Não há interdições registradas no boletim neste trajeto.`); cautela(M);
   } else {
     L_.push(`${M.verdict==="bloq"?"⛔ Rota principal com INTERDIÇÃO":"⚠️ Rota principal com RESTRIÇÕES"}: ${desc(M)}.`);
     lst(M).forEach(x=>L_.push(x));
     if(SELR>0){
       L_.push("");
       L_.push(`${S.verdict==="livre"?"✅":"⚠️"} ${S.desvioLocal?"Passagem só pelo desvio no local":"Rota alternativa sugerida"}${S.via?" (via "+S.via.name+")":""}: ${desc(S)}.`);
-      if(S.verdict==="livre") L_.push("Sem interdições registradas no boletim neste trajeto.");
+      if(S.verdict==="livre"){ L_.push("Sem interdições registradas no boletim neste trajeto."); cautela(S); }
       else lst(S).forEach(x=>L_.push(x));
       avisosDesvio(S).forEach(t=>L_.push("ℹ️ "+t.replace(/\*\*/g,"")));
     } else if(M.verdict==="bloq"){
@@ -1383,7 +1390,7 @@ function importTrj(file){
 
 
 /* ---- rota pela malha do SRE: caminho pelas rodovias que evita os trechos interditados do boletim ---- */
-const APP_VER="v32 · 23/12/2026";
+const APP_VER="v33 · 23/12/2026";
 let MALHA=null;
 function montaMalha(){
   if(MALHA) return MALHA;
@@ -1827,7 +1834,7 @@ function trjStatus(r){
 function frasePanorama(s){
   if(s.k==="sem") return "Não foi possível calcular agora. Ligue 198";
   const vias=R=>{ const t=trechosDe(R).filter(x=>/^(MS|BR)/.test(x.key)), top=new Set(t.slice().sort((a,b)=>b.dist-a.dist).map(x=>x.key.split("/")[0]).filter((k,i,a)=>a.indexOf(k)===i).slice(0,4)); return [...new Set(t.map(x=>x.key.split("/")[0]))].filter(k=>top.has(k)).join(", "); };
-  if(s.k==="liberada"){ if(s.M.verdict==="livre") return "Sem interdições no relatório"; const i=routeIssues(s.M)[0]; return i?shortTxt(`Atenção: ${i.it.rodovia} – ${i.it.titulo}`,64):"Atenção: há restrição no trajeto"; }
+  if(s.k==="liberada"){ if(s.M.verdict==="livre"){ const c=cautelas(s.M)[0]; return c?shortTxt(`Liberada, com cautela: ${c.it.rodovia} – ${c.it.titulo}`,64):"Sem interdições no relatório"; } const i=routeIssues(s.M)[0]; return i?shortTxt(`Atenção: ${i.it.rodovia} – ${i.it.titulo}`,64):"Atenção: há restrição no trajeto"; }
   if(s.k==="total") return "Sem alternativa livre no boletim";
   if(s.alt.desvioLocal) return "Só pelo desvio no local: siga a sinalização";
   if(muitoLonga(s)) return `Volta muito longa (${Math.round(s.alt.dist)} km). Se possível, adie`;
@@ -1921,7 +1928,7 @@ function deckHtml(res,opt){
   }
   // uma página por rota
   const item=(k,t)=>`<div class="it${k==="ok"?" ok":""}">${bola(k,34)}<p>${negr(t)}</p></div>`;
-  const itOco=i=>{ const tit=[i.it.rodovia,i.it.titulo].filter(Boolean).join(" – ").replace(/\*/g,""), ex=i.rel!=="on"?" (confirme: próximo ao trajeto)":""; return item(i.sev==="bloq"?"x":"warn",`**${tit}${ex}:** ${(i.it.texto||"").replace(/\*/g,"").replace(/\s+/g," ").trim()}`); };
+  const itOco=i=>{ const tit=[i.it.rodovia,i.it.titulo].filter(Boolean).join(" – ").replace(/\*/g,""), ex=i.rel!=="on"?" (confirme: próximo ao trajeto)":""; return item(i.sev==="bloq"?"x":"warn",`**${tit}${ex}:** ${(i.it.texto||"").replace(/\*/g,"").replace(/\s+/g," ").trim()}${i.sev==="caut"?" **Trânsito permitido, com cautela.**":""}`); };
   const cartao=(R,tit,alt,max,extra)=>{ const [cor,lab]=CHIPV[R.verdict], t=trechosDe(R), iss=routeIssues(R);
     let L=iss.slice(0,max).map(itOco).join(""); const resto=iss.length-max;
     if(!iss.length&&!(extra||[]).length) L=item("ok","Nenhuma interdição no relatório nesta rota.");
@@ -1934,7 +1941,7 @@ function deckHtml(res,opt){
     if(r.erro){ slides.push(page(HDR+head("pin",eb,nome(r),badge,volta)+`<div class="body"><div class="left">${nota("**Não foi possível calcular esta rota agora.** Ligue **198** antes de viajar.")}</div></div>`+FOOT,"",`rota-${i+1}`)); return; }
     const M=s.M, S=s.S; let left=cartao(M,"Rota principal (mais rápida)",false,s.alt?2:3);
     if(s.alt&&S.desvioLocal) left+=cartao(S,"Rota alternativa <small>(desvio no local)</small>",true,3);
-    else if(s.alt){ const av=[...avisosDesvio(S),...avisosEntr(S).slice(0,S.desvio?(routeIssues(S).length?0:1):2)]; if(muitoLonga(s)) av.unshift("**Volta muito longa:** só para quem precisa mesmo ir. Se possível, adie a viagem."); if(S.dist>=450) av.push("**Confirme pelo 198 antes de sair.**");
+    else if(s.alt){ const av=[...avisosDesvio(S),...avisosEntr(S).slice(0,S.desvio?(routeIssues(S).some(i=>i.sev!=="caut")?0:1):2)]; if(muitoLonga(s)) av.unshift("**Volta muito longa:** só para quem precisa mesmo ir. Se possível, adie a viagem."); if(S.dist>=450) av.push("**Confirme pelo 198 antes de sair.**");
       left+=cartao(S,`Rota alternativa <small>(${trechosDe(S).length} trechos, veja abaixo)</small>`,true,2,av); }
     else if(s.k==="total") left+=nota("**Sem alternativa livre no boletim atual.** Se possível, adie a viagem ou ligue **198** antes de sair.");
     const link=(S.verdict!=="bloq"&&!S.desvioLocal)?gmapsLink(S,r.o,r.d):null;
