@@ -105,7 +105,7 @@ td img{max-width:330px;border-radius:4px;display:block}
 <body>
 <header>
   <div>
-    <h1>Consulta de Rotas × Boletins de Interdição <small style="font-size:.5em;font-weight:600;opacity:.7">v34 · 23/12/2026</small></h1>
+    <h1>Consulta de Rotas × Boletins de Interdição <small style="font-size:.5em;font-weight:600;opacity:.7">v35 · 24/12/2026</small></h1>
     <div class="sub">BPMRv • AGESUL — Rodovias de Mato Grosso do Sul</div>
   </div>
   <div class="em">EMERGÊNCIA 198</div>
@@ -498,7 +498,9 @@ function mkItem(o){
 }
 function flags(it){
   const t=norm(it.titulo+" "+it.texto);
-  const soLeves=/(so (veiculos )?leves|so caminhonetes|proibido (o )?trafego pesado|pesados seguem proibidos|restricao ao trafego de caminh|liberado so para leves|desvio lateral so para|so para veiculos pequenos|so veiculos leves)/.test(t);
+  const soLeves=/(so (veiculos )?leves|so caminhonetes|proibido (o )?trafego pesado|pesados seguem proibidos|restricao ao trafego de caminh|liberado so para leves|desvio lateral so para|so para veiculos pequenos|so veiculos leves)/.test(t)
+    || /(interditad|proibid|vedad)[oa]s?( (para|a|ao|o|os|trafego|transito|de))*( veiculos)? (pesados|caminh)/.test(t)
+    || /liberad[oa]s?( (so|apenas|somente))?( para)?( os)?( veiculos)? (leves|pequenos|de passeio)(?!( e| ou|,)( para)?( veiculos)? pesados)/.test(t);
   const desvio=/(desvio (esta )?transitavel|desvios?:|desvio lateral|desvio pela|desvio por)/.test(t) && !/sem desvio/.test(t.replace(/sem desvio[^.]*vicinal/,""));
   return {soLeves,desvio};
 }
@@ -994,7 +996,7 @@ function midOf(c){
 }
 function analyzeRoute(r){
   const segs=[]; // {refs,coords,dist}
-  for(const lg of r.legs) for(const st of lg.steps){ if(!st.geometry||st.geometry.coordinates.length<2) continue; segs.push({refs:refsOf(st),coords:st.geometry.coordinates.map(c=>[c[1],c[0]]),dist:st.distance/1000,name:st.name||""}); }
+  for(const lg of r.legs) for(const st of lg.steps){ if(!st.geometry||st.geometry.coordinates.length<2) continue; segs.push({refs:refsOf(st),coords:st.geometry.coordinates.map(c=>[c[1],c[0]]),dist:st.distance/1000,dur:st.duration!=null?st.duration/60:null,name:st.name||""}); }
   const seq=[]; let vic=0;
   for(const s of segs){
     const key=s.refs.length?s.refs.join("/"):s.name===DESVIO_LOCAL?DESVIO_LOCAL:"";
@@ -1049,7 +1051,17 @@ function atinge(R,it){
 const cidadeDe=p=>{ let m=1e9; for(const v of Object.values(DATA.MUN)){ const d=hav(p[0],p[1],v[0],v[1]); if(d<m) m=d; } return m; };
 /* cartão da seção de atenção cujo texto diz que não se passa: continua tratado como restrição */
 const semTrafego=it=>/\binterditad|intransitave|sem (condicoes de )?trafego|trafego (interrompido|suspenso)/.test(norm((it.titulo||"")+" "+(it.texto||"")).replace(/(nao|sem) (esta )?interditad[ao]s?/g,""));
-const cautelas=R=>R.issues.filter(i=>i.sev==="caut"&&i.rel==="on");
+/* via que permite o trânsito, com cautela: "Ponto de Atenção" ou cartão amarelo (desvio liberado, meia pista, pare e siga, só leves).
+   Entra na rota em igualdade com as demais e vence o menor tempo. Não vale para: cartão vermelho; texto que diz que não se passa (sem informar liberação); tráfego apenas local; e veículo pesado onde só passam leves */
+const permite=(it,veic)=>{
+  if(it.status!=="atencao"&&it.status!=="parcial") return false;
+  const t=norm((it.titulo||"")+" "+(it.texto||"")).replace(/(nao|ainda nao)( foi| esta)? liberad\w*/g,"");
+  if(veic==="pesado"&&(flags(it).soLeves||/caminhonete/.test(t))) return false;
+  if(/trafego (apenas|somente|so) local/.test(t)) return false;
+  return !semTrafego(it)||/\bliberad[oa]s?\b|meia pista|pare e siga|transito normal|trafego normal/.test(t);
+};
+const cautelas=R=>R.issues.filter(i=>i.sev==="caut"&&(i.rel==="on"||i.rel==="nopos"));
+const txtCaut=i=>i.f&&i.f.soLeves?"Trânsito permitido só para veículos leves, com cautela.":"Trânsito permitido, com cautela.";
 function evalRoute(R,veic){
   const issues=[];
   const roadSet=new Set(R.segs.flatMap(s=>s.refs));
@@ -1075,12 +1087,12 @@ function evalRoute(R,veic){
     const f=flags(it);
     let sev;
     if(it.status==="liberado") sev="info";
-    // ponto de atenção: a via permite o trânsito, com cautela. Aparece no aviso, mas não desvia nem encarece a rota
-    else if(it.status==="atencao"&&!semTrafego(it)&&!(veic==="pesado"&&f.soLeves)) sev="caut";
+    // ponto de atenção ou cartão amarelo com trânsito liberado: a via permite o trânsito, com cautela. Aparece no aviso, mas não desvia nem encarece a rota
+    else if(permite(it,veic)) sev="caut";
     else if(rel==="near") sev="aviso";
     else if(rel==="nopos") sev="aviso";
     else if(it.status==="total") sev = "bloq"; // interdição total é sempre interdição, mesmo com desvio informado (o desvio aparece como observação)
-    else if(it.status==="parcial") sev = (veic==="pesado"&&(f.soLeves||/caminhonete/.test(norm(it.texto))))?"bloq":"rest";
+    else if(it.status==="parcial") sev = (veic==="pesado"&&(f.soLeves||/caminhonete/.test(norm(it.texto))))?"bloq":"rest"; // aqui só chega o que não passou em permite()
     else sev="rest";
     issues.push({it,rel,sev,d,f});
   }
@@ -1141,7 +1153,7 @@ function roadsTxt(R){ return R.roads.map(x=>`${x.key} (${Math.round(x.dist)} km)
 function issueLine(i){
   const it=i.it, cls=i.sev==="bloq"?"t":i.sev==="info"?"l":i.sev==="aviso"?"v":"p";
   let pre={bloq:"⛔",rest:"⚠️",aviso:"🔎",caut:"⚠️",info:"✅"}[i.sev];
-  let extra=i.sev==="caut"?" <b>Trânsito permitido, com cautela.</b>":"";
+  let extra=i.sev==="caut"?` <b>${txtCaut(i)}</b>`:"";
   if(i.rel==="near") extra+=" <i>(ocorrência em via próxima ao trajeto — verificar)</i>";
   if(i.rel==="nopos") extra+=" <i>(rodovia do trajeto; posição não identificada — verificar)</i>";
   if(i.f.desvio&&it.status==="total") extra+=" <i>(há desvio informado)</i>";
@@ -1153,7 +1165,7 @@ function renderRoutes(){
   RES.routes.forEach((R,i)=>{
     const d=document.createElement("div"); d.className="route"+(i===SELR?" sel":"");
     const tag = i===SELR && i>0 ? ' <span class="badge b-info">sugerida</span>':"";
-    d.innerHTML=`<div class="hd"><span>${routeLabel(R,i)}</span>${tag}<span style="margin-left:auto" class="badge ${VB[R.verdict]}">${VLAB[R.verdict]}</span></div>
+    d.innerHTML=`<div class="hd"><span>${routeLabel(R,i)}</span>${tag}<span style="margin-left:auto" class="badge ${VB[R.verdict]}">${R.verdict==="livre"&&cautelas(R).length?"Liberada, com cautela":VLAB[R.verdict]}</span></div>
       <div class="mut">${fmtKm(R.dist)} km • ~${Math.floor(R.dur/60)}h${String(Math.round(R.dur%60)).padStart(2,"0")}${R.vic>5?` • ${Math.round(R.vic)} km em vias sem denominação (vicinais/urbanas)`:""}</div>
       <div class="roads">${esc(roadsTxt(R))}</div>
       ${avisosDesvio(R).map(t=>`<div class="iss v">ℹ️ ${esc(t.replace(/\*\*/g,""))}</div>`).join("")}${R.issues.map(issueLine).join("")||'<div class="iss l">Nenhuma ocorrência do boletim neste trajeto.</div>'}`;
@@ -1182,18 +1194,18 @@ function buildResponse(){
   L_.push(dt?`Fonte: boletim BPMRv/AGESUL de ${dt}${BOL.hora?", atualizado às "+BOL.hora:""}.`:"(Sem boletim carregado.)");
   L_.push("");
   const desc=(R)=>`${roadsTxt(R)} – cerca de ${Math.round(R.dist)} km`;
-  const lst=(R)=>R.issues.filter(i=>i.sev!=="info"&&i.rel==="on").map(i=>`• ${i.it.rodovia}${i.it.titulo?" – "+i.it.titulo:""}: ${i.it.texto}${i.f.desvio&&i.it.status==="total"?" (há desvio informado no local)":""}`);
-  const cautela=R=>{ const c=lst({issues:cautelas(R)}); if(c.length){ L_.push("⚠️ Pontos de atenção no trajeto (trânsito permitido, com cautela):"); c.forEach(x=>L_.push(x)); } };
+  const lst=(R)=>R.issues.filter(i=>i.sev!=="info"&&(i.rel==="on"||(i.sev==="caut"&&i.rel==="nopos"))).map(i=>`• ${i.it.rodovia}${i.it.titulo?" – "+i.it.titulo:""}: ${i.it.texto}${i.f.desvio&&i.it.status==="total"?" (há desvio informado no local)":""}`);
+  const cautela=R=>{ const c=lst({issues:cautelas(R)}); if(c.length){ L_.push("⚠️ Trechos com trânsito permitido, com cautela:"); c.forEach(x=>L_.push(x)); } };
   if(M.verdict==="livre"){
     L_.push(`✅ Rota principal: ${desc(M)}.`);
-    L_.push(`Não há interdições registradas no boletim neste trajeto.`); cautela(M);
+    L_.push(cautelas(M).length?"Trajeto liberado, com cautela nos trechos abaixo.":"Não há interdições registradas no boletim neste trajeto."); cautela(M);
   } else {
     L_.push(`${M.verdict==="bloq"?"⛔ Rota principal com INTERDIÇÃO":"⚠️ Rota principal com RESTRIÇÕES"}: ${desc(M)}.`);
     lst(M).forEach(x=>L_.push(x));
     if(SELR>0){
       L_.push("");
       L_.push(`${S.verdict==="livre"?"✅":"⚠️"} ${S.desvioLocal?"Passagem só pelo desvio no local":"Rota alternativa sugerida"}${S.via?" (via "+S.via.name+")":""}: ${desc(S)}.`);
-      if(S.verdict==="livre"){ L_.push("Sem interdições registradas no boletim neste trajeto."); cautela(S); }
+      if(S.verdict==="livre"){ L_.push(cautelas(S).length?"Trajeto liberado, com cautela nos trechos abaixo.":"Sem interdições registradas no boletim neste trajeto."); cautela(S); }
       else lst(S).forEach(x=>L_.push(x));
       avisosDesvio(S).forEach(t=>L_.push("ℹ️ "+t.replace(/\*\*/g,"")));
     } else if(M.verdict==="bloq"){
@@ -1390,7 +1402,7 @@ function importTrj(file){
 
 
 /* ---- rota pela malha do SRE: caminho pelas rodovias que evita os trechos interditados do boletim ---- */
-const APP_VER="v34 · 23/12/2026";
+const APP_VER="v35 · 24/12/2026";
 let MALHA=null;
 function montaMalha(){
   if(MALHA) return MALHA;
@@ -1425,7 +1437,7 @@ function rotaPelaMalha(o,d,veic,extra){
     if(it.status==="liberado"||it.status==="atencao") continue;
     const f=flags(it); let fator;
     if(it.status==="total") fator = f.desvio&&!(veic==="pesado"&&f.soLeves) ? 3 : Infinity;
-    else fator = (veic==="pesado"&&(f.soLeves||/caminhonete/.test(norm(it.texto)))) ? Infinity : 1.3;
+    else fator = (veic==="pesado"&&(f.soLeves||/caminhonete/.test(norm(it.texto)))) ? Infinity : permite(it,veic) ? 1 : 1.3;
     const km=it.manual?null:it.kmRel!=null?it.kmRel:it.km!=null&&it.km!==""?parseFloat(it.km):null;
     bloq.push({road:it.rodovia,km,lat:it.lat,lon:it.lon,tol:["ponte","km","manual"].includes(it.prec)?2.5:4,fator,faixa:it.manual?null:it.faixa});
   }
@@ -1676,10 +1688,37 @@ function caminhosDaRede(o,d,blockPts,n){
   return out.filter(x=>{ const k=x.c.join(" "); if(vis.has(k)) return false; vis.add(k); return true; }).slice(0,n).map(x=>x.c.map(pref));
 }
 
+/* menor tempo usando só pedaços das rotas já calculadas: as rotas se cruzam nas mesmas coordenadas da pista.
+   Ficam de fora os trechos a menos de 1,5 km de interdição e as estradas locais do desvio. Devolve pontos de passagem, ou null se não houver ganho */
+function combinaTrechos(cands,o,d){
+  const livres=cands.filter(c=>c.verdict==="livre"), melhor=livres.length?Math.min(...livres.map(c=>c.dur)):Infinity;
+  const ruins=[]; for(const c of cands) for(const i of c.issues) if(["bloq","rest","aviso"].includes(i.sev)&&i.it.lat!=null) for(const p of i.it.faixa?pontosDe(i.it):[[i.it.lat,i.it.lon]]) if(!ruins.some(q=>hav(q[0],q[1],p[0],p[1])<0.2)) ruins.push(p);
+  const G=new Map(), P=new Map(), k=p=>p[0].toFixed(5)+","+p[1].toFixed(5), ini=[], fim=new Set();
+  for(const c of cands){ if(c.desvio) continue; let prim=null, ult=null;
+    for(const s of c.segs){ let L=0; for(let i=1;i<s.coords.length;i++) L+=hav(s.coords[i-1][0],s.coords[i-1][1],s.coords[i][0],s.coords[i][1]);
+      const v=(s.dur!=null?s.dur:c.dur*s.dist/Math.max(c.dist,1))/Math.max(L,0.001);
+      for(let i=1;i<s.coords.length;i++){ const a=s.coords[i-1], b=s.coords[i], A=k(a), B=k(b); if(!prim) prim=A; ult=B; if(A===B) continue; P.set(A,a); P.set(B,b);
+        if(ruins.some(q=>Math.abs(q[0]-a[0])<0.5&&segDist(q,a,b)<1.5)) continue;
+        const w=hav(a[0],a[1],b[0],b[1])*v; if(!G.has(A)) G.set(A,new Map()); const m=G.get(A); if(!m.has(B)||m.get(B)>w) m.set(B,w); } }
+    if(prim){ ini.push(prim); fim.add(ult); } }
+  const D=new Map(), pr=new Map(), H=[]; // fila de prioridade
+  const push=(c,n)=>{ let i=H.push([c,n])-1; while(i>0){ const p=(i-1)>>1; if(H[p][0]<=H[i][0]) break; [H[p],H[i]]=[H[i],H[p]]; i=p; } };
+  const pop=()=>{ const t=H[0], u=H.pop(); if(H.length){ H[0]=u; let i=0; for(;;){ let m=i; for(const j of [2*i+1,2*i+2]) if(j<H.length&&H[j][0]<H[m][0]) m=j; if(m===i) break; [H[m],H[i]]=[H[i],H[m]]; i=m; } } return t; };
+  for(const n of ini) if(!D.has(n)){ D.set(n,0); push(0,n); }
+  let fin=null; while(H.length){ const [c,u]=pop(); if(c>D.get(u)) continue; if(fim.has(u)){ fin=u; break; } for(const [v,w] of G.get(u)||[]){ const x=c+w; if(!D.has(v)||x<D.get(v)){ D.set(v,x); pr.set(v,u); push(x,v); } } }
+  if(!fin||D.get(fin)>=melhor-2) return null;
+  const C=[P.get(fin)]; let u=fin; while(pr.has(u)){ u=pr.get(u); C.unshift(P.get(u)); }
+  // pontos espaçados sobre o caminho, para o serviço de rotas repetir exatamente o mesmo traçado
+  const cum=[0]; for(let i=1;i<C.length;i++) cum.push(cum[i-1]+hav(C[i-1][0],C[i-1][1],C[i][0],C[i][1]));
+  const T=cum[cum.length-1], n=Math.min(20,Math.max(2,Math.round(T/20))), V=[]; let i=0;
+  for(let q=1;q<=n;q++){ const alvo=T*q/(n+1); while(i<C.length-1&&cum[i]<alvo) i++; const p=C[i]; if(hav(p[0],p[1],o.lat,o.lon)>3&&hav(p[0],p[1],d.lat,d.lon)>3&&!V.some(z=>z.lat===p[0]&&z.lon===p[1])) V.push({name:"",lat:p[0],lon:p[1]}); }
+  return V.length?V:null;
+}
+
 /* ---- cálculo das rotas (usado pela Consulta e pelo PDF) ---- */
 /* limites da busca: valem por trajeto e só são usados até aparecer uma alternativa sem interdição */
 const GANHO_DESVIO=20; // minutos de vantagem exigidos do desvio por estrada local em relação a outra rota livre
-const BUSCA={atencao:8, malhaMin:3, malha:12, rede:12, umPonto:40, doisPontos:60, desvioKm:450, extraRestrita:12, principalRestrita:16};
+const BUSCA={combina:3, atencao:10, malhaMin:3, malha:12, rede:12, umPonto:40, doisPontos:60, desvioKm:450, extraRestrita:12, principalRestrita:16};
 const nomeRod=rs=>rs.length>1?rs.slice(0,-1).join(", ")+" e "+rs[rs.length-1]:rs[0];
 async function calcRotas(o,d,veic,msg){
   const cands=[];
@@ -1704,16 +1743,16 @@ async function calcRotas(o,d,veic,msg){
     try{ for(const x of await rotasPorDesvio(o,d,veic,msg)){ const R=add(x.raw,{name:"desvio verificado",lat:x.desvio.A.lat,lon:x.desvio.A.lon,link:linkDesvio(o,d,x.desvio,x.p1,x.p2)},x.desvio); nomeiaPorRodovias(R); addBlocks(R); if(R.verdict==="livre") porDesvio=true; } }catch(e){ console.warn("desvio",e); }
     // 0b) alternativa do documento de referência (também calculada quando o desvio serve, para comparar)
     for(const x of refDoTrajeto(o,d)) if(!livre()||porDesvio) await tenta(x.vias,{name:"rota de referência",lat:x.vias[0].lat,lon:x.vias[0].lon,ref:true,link:x.link},"pela rota de referência do BPMRv");
-    // 0c) pontos de atenção: a via está aberta (com cautela), então o caminho que passa por ela é testado e concorre pelo menor tempo.
+    // 0c) pontos de atenção e cartões amarelos com trânsito liberado: a via está aberta (com cautela), então o caminho que passa por ela é testado e concorre pelo menor tempo.
     //     Só entram os pontos que ainda podem dar uma rota mais curta que a melhor rota livre já encontrada
     { const feito=new Set();
       for(let t=0;t<BUSCA.atencao;t++){
         const lim=Math.min(...cands.filter(c=>c.verdict==="livre").map(c=>c.dist));
-        const x=BOL.items.filter(it=>it.status==="atencao"&&it.lat!=null&&!feito.has(it)&&(it.snap===true||["ponte","km","manual"].includes(it.prec))&&!semTrafego(it)&&!(veic==="pesado"&&flags(it).soLeves))
+        const x=BOL.items.filter(it=>permite(it,veic)&&it.lat!=null&&!feito.has(it)&&(it.snap===true||["ponte","km","manual"].includes(it.prec)))
           .map(it=>({it,a:hav(o.lat,o.lon,it.lat,it.lon),b:hav(it.lat,it.lon,d.lat,d.lon)})).filter(x=>x.a>3&&x.b>3&&x.a+x.b<=Math.min(lim,hav(o.lat,o.lon,d.lat,d.lon)+BUSCA.desvioKm)).sort((x,y)=>x.a+x.b-y.a-y.b)[0];
         if(!x) break; const it=x.it; feito.add(it);
         if(cands.some(c=>c.verdict==="livre"&&!c.desvio&&c.issues.some(i=>i.it===it&&i.rel==="on"))) continue; // já há rota livre por ele
-        const p={name:it.rodovia,n:norm(it.rodovia),lat:it.lat,lon:it.lon}, R=await tenta([p],{...p},`pela ${it.rodovia} (ponto de atenção, trânsito permitido)`);
+        const p={name:it.rodovia,n:norm(it.rodovia),lat:it.lat,lon:it.lon}, R=await tenta([p],{...p},`pela ${it.rodovia} (trânsito permitido, com cautela)`);
         // o caminho direto até o ponto cruza outra ocorrência: monta com o melhor trecho livre antes e depois dele
         if(R&&R.verdict!=="livre"){ try{ const p1=await pernaLivre(o,p,veic), p2=p1&&await pernaLivre(p,d,veic);
           if(p2){ const Q=[p1,p2], b=p1.legs.length&&p2.legs.length?bicoEm(p1.legs.flatMap(legCoords),p2.legs.flatMap(legCoords)).km:0;
@@ -1754,6 +1793,12 @@ async function calcRotas(o,d,veic,msg){
         await tenta([pr.a,pr.b],{name:`${pr.a.name} e ${pr.b.name}`,lat:pr.a.lat,lon:pr.a.lon},`via ${pr.a.name} e ${pr.b.name}`);
       }
     }
+  }
+  // 5) junta os trechos livres das rotas já calculadas (inclusive das interditadas, até perto do bloqueio) e testa a combinação mais rápida
+  if(BOL&&main.verdict!=="livre") for(let t=0;t<BUSCA.combina;t++){
+    let vias=null; try{ vias=combinaTrechos(cands,o,d); }catch(e){ console.warn("combina",e); } if(!vias) break;
+    msg&&msg(`${o.name} → ${d.name}: conferindo a combinação mais rápida dos trechos livres…`);
+    try{ const n0=Math.min(...cands.filter(c=>c.verdict==="livre").map(c=>c.dur)); const rr=await osrmLimpo([o,...vias,d]); const R=add(rr[0],{name:"combinação de trechos",lat:vias[0].lat,lon:vias[0].lon}); nomeiaPorRodovias(R); if(!(R.verdict!=="livre"||R.dur<n0-1)) break; }catch(e){ console.warn(e); break; }
   }
   const ordV={livre:0,rest:1,bloq:2}, melhor=c=>ordV[c.verdict]<ordV[main.verdict];
   const peso=c=>c.dur+(c.desvio?GANHO_DESVIO:0); // havendo volta livre pelo asfalto, o desvio só é preferido se poupar tempo de verdade
@@ -1831,7 +1876,7 @@ function qrPng(url){ // imagem PNG (e não SVG) para funcionar também na export
     cx.fillStyle="#fff"; cx.fillRect(0,0,cv.width,cv.height); cx.fillStyle="#0B1B36"; for(let r=0;r<n;r++) for(let c=0;c<n;c++) if(q.isDark(r,c)) cx.fillRect((c+1)*e,(r+1)*e,e,e);
     return QRC[url]=cv.toDataURL("image/png"); }catch(e){ console.warn("QR",e); return ""; }
 }
-function routeIssues(R){ return R.issues.filter(i=>i.sev!=="info"&&(i.rel==="on"||i.sev==="aviso")); }
+function routeIssues(R){ return R.issues.filter(i=>i.sev!=="info"&&(i.rel==="on"||i.sev==="aviso"||(i.sev==="caut"&&i.rel==="nopos"))); }
 /* rodovias do trajeto, na ordem, com km e cor (vermelho: interditada; âmbar: atenção) */
 function trechosDe(R){
   const iss=routeIssues(R), out=[];
@@ -1944,7 +1989,7 @@ function deckHtml(res,opt){
   }
   // uma página por rota
   const item=(k,t)=>`<div class="it${k==="ok"?" ok":""}">${bola(k,34)}<p>${negr(t)}</p></div>`;
-  const itOco=i=>{ const tit=[i.it.rodovia,i.it.titulo].filter(Boolean).join(" – ").replace(/\*/g,""), ex=i.rel!=="on"?" (confirme: próximo ao trajeto)":""; return item(i.sev==="bloq"?"x":"warn",`**${tit}${ex}:** ${(i.it.texto||"").replace(/\*/g,"").replace(/\s+/g," ").trim()}${i.sev==="caut"?" **Trânsito permitido, com cautela.**":""}`); };
+  const itOco=i=>{ const tit=[i.it.rodovia,i.it.titulo].filter(Boolean).join(" – ").replace(/\*/g,""), ex=i.rel!=="on"?" (confirme: próximo ao trajeto)":""; return item(i.sev==="bloq"?"x":"warn",`**${tit}${ex}:** ${(i.it.texto||"").replace(/\*/g,"").replace(/\s+/g," ").trim()}${i.sev==="caut"?` **${txtCaut(i)}**`:""}`); };
   const cartao=(R,tit,alt,max,extra)=>{ const [cor,lab]=CHIPV[R.verdict], t=trechosDe(R), iss=routeIssues(R);
     let L=iss.slice(0,max).map(itOco).join(""); const resto=iss.length-max;
     if(!iss.length&&!(extra||[]).length) L=item("ok","Nenhuma interdição no relatório nesta rota.");
@@ -2188,7 +2233,7 @@ function deckFitMain(){
 }
 const DECK_FIT_JS="("+deckFitMain.toString()+")();";
 
-window.__APP={limpaRod,corrigeRodovia,toLL,posMapa,reposiciona,DESVIOS,semBico,rotasPorDesvio,trechoDesvio,ROTAS_REF,PREF,caminhosDaRede,atinge,kmRelativo,kmSaida,faixaKm,rotaPelaMalha,osrmLimpo,bicoEm,legCoords,viaCandidates,jxPool,calcRotas,deckHtml,set BOLX(b){BOL=b},snapItem,afterLoad,parseCard,detectCards,maskChips,geolocate,flags,analyzeRoute,evalRoute,findPlaces,resolvePlace,kmToPos,finishBulletin,readImages,setOCR:f=>OCR=f,get BOL(){return BOL},PLACES};
+window.__APP={permite,flags,semTrafego,limpaRod,corrigeRodovia,toLL,posMapa,reposiciona,DESVIOS,semBico,rotasPorDesvio,trechoDesvio,ROTAS_REF,PREF,caminhosDaRede,atinge,kmRelativo,kmSaida,faixaKm,rotaPelaMalha,osrmLimpo,bicoEm,legCoords,viaCandidates,jxPool,calcRotas,deckHtml,set BOLX(b){BOL=b},snapItem,afterLoad,parseCard,detectCards,maskChips,geolocate,flags,analyzeRoute,evalRoute,findPlaces,resolvePlace,kmToPos,finishBulletin,readImages,setOCR:f=>OCR=f,get BOL(){return BOL},PLACES};
 init();
 initTrj();
 </script>
