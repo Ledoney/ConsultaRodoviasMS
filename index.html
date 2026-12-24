@@ -100,12 +100,110 @@ td img{max-width:330px;border-radius:4px;display:block}
 .trj .tx{flex:1;min-width:0;font-size:13px}
 .trj .ib{flex:none;padding:3px 8px;background:#e4e9f2;color:var(--navy);font-size:12px}
 .trj .ib.del{color:#b3261e}
+/* ---- consulta: cartão de destaque do painel ---- */
+#boxCons{padding:16px;border:0;border-radius:14px;background:linear-gradient(165deg,#1a3a6b 0%,#0f2444 62%);color:#fff;box-shadow:0 10px 26px rgba(15,36,68,.28);position:relative;margin-bottom:14px}
+#boxCons::before{content:"";position:absolute;left:0;right:0;top:0;height:4px;border-radius:14px 14px 0 0;background:var(--gold);clip-path:inset(0 0 0 0 round 14px 14px 0 0)}
+#boxCons svg{flex:none;display:block}
+#boxCons .ch{display:flex;align-items:center;gap:12px;margin:2px 0 14px}
+#boxCons .cn{flex:none;width:36px;height:36px;border-radius:11px;background:var(--gold);color:var(--navy);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:17px}
+#boxCons h2{margin:0;font-size:18px;line-height:1.2;letter-spacing:-.1px;text-transform:none;color:#fff;display:block}
+#boxCons .ch p{margin:2px 0 0;font-size:12.5px;color:#c3d0e6}
+#boxCons .od{position:relative;background:#fff;border-radius:12px;color:var(--txt)}
+#boxCons .pt{position:relative;padding:9px 64px 8px 46px;border-radius:12px;transition:box-shadow .15s}
+#boxCons .pt.o{border-bottom:1px solid #e3e8f0;border-radius:12px 12px 0 0}
+#boxCons .pt.d{border-radius:0 0 12px 12px}
+#boxCons .pt:focus-within{box-shadow:inset 0 0 0 2px var(--gold)}
+#boxCons .pt label{margin:0;font-size:11.5px;font-weight:600;color:var(--mut)}
+#boxCons .pt input{width:100%;border:0;outline:0;padding:1px 0 2px;background:transparent;font:700 17px/1.35 "Segoe UI",Roboto,Arial,sans-serif;color:var(--navy);text-overflow:ellipsis}
+#boxCons .pt input::placeholder{color:#7c889c;font-weight:500}
+#boxCons .pt i{position:absolute;left:18px;top:50%;width:14px;height:14px;margin-top:-7px;border-radius:50%;background:#fff;border:4px solid var(--navy2);z-index:1}
+#boxCons .pt.d i{border:0;background:var(--red);border-radius:50% 50% 50% 0;transform:rotate(-45deg);width:15px;height:15px;margin-top:-9px}
+#boxCons .pt.d i::after{content:"";position:absolute;left:4.5px;top:4.5px;width:6px;height:6px;border-radius:50%;background:#fff}
+#boxCons .od::before{content:"";position:absolute;left:24px;top:calc(25% + 9px);bottom:calc(25% + 12px);border-left:2px dotted #9aa8bf}
+#boxCons #btnInv{position:absolute;right:12px;top:50%;width:42px;height:42px;margin-top:-21px;padding:0;border-radius:50%;background:#fff;color:var(--navy2);border:1px solid #cfd7e4;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 7px rgba(15,36,68,.16);transition:background .15s,transform .2s}
+#boxCons #btnInv:hover{background:#fff6de;border-color:var(--gold)}
+#boxCons #btnInv:active{transform:rotate(180deg)}
+#boxCons .vh{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-top:12px;padding:4px;border-radius:12px;background:rgba(255,255,255,.1)}
+#boxCons .vh label{margin:0;color:inherit;cursor:pointer;position:relative;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
+#boxCons .vh input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+#boxCons .vh label>span{display:flex;align-items:center;gap:8px;height:100%;box-sizing:border-box;padding:8px 7px 8px 9px;border-radius:9px;color:#d6e0f0}
+#boxCons .vh b{display:block;font-size:14px;line-height:1.2}
+#boxCons .vh small{display:block;letter-spacing:-.1px;font-size:10.8px;line-height:1.3;color:#b9c8e0}
+@media (hover:hover){#boxCons .vh label:hover>input:not(:checked)+span{background:rgba(255,255,255,.08)}}
+#boxCons .vh input:checked+span{background:#fff;color:var(--navy);box-shadow:0 2px 6px rgba(0,0,0,.2)}
+#boxCons .vh input:checked+span small{color:var(--mut)}
+#boxCons .vh input:focus-visible+span,#boxCons button:focus-visible{outline:3px solid #ffe19a;outline-offset:2px}
+#boxCons #btnCons{width:100%;height:50px;margin-top:12px;border-radius:12px;background:var(--gold);color:var(--navy);font-size:16px;font-weight:800;box-shadow:0 5px 16px rgba(0,0,0,.25);transition:background .15s,transform .05s}
+#boxCons #btnCons:hover:not(:disabled){background:#f8cb5e}
+#boxCons #btnCons:active:not(:disabled){transform:translateY(1px)}
+#boxCons #btnCons:disabled{opacity:.85;cursor:progress}
+#boxCons #btnTrjAdd{width:100%;height:42px;margin-top:8px;padding:0 10px;border-radius:12px;background:transparent;border:1px solid rgba(255,255,255,.45);color:#fff;font-size:14px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:8px}
+#boxCons #btnTrjAdd:hover:not(:disabled){background:rgba(255,255,255,.1);border-color:#fff}
+#boxCons #btnTrjAdd:disabled{opacity:1;cursor:default;color:#b9c8e0;border:1px dashed rgba(255,255,255,.28)}
+#boxCons #btnTrjAdd.ja{border-color:#6fd39a;color:#a9ecc5}
+#btnTrjAdd .ja,#btnTrjAdd.ja .mais,#btnTrjAdd:disabled .mais{display:none}#btnTrjAdd.ja .ja{display:block}
+.trj.alvo{outline:2px solid var(--gold);outline-offset:1px;background:#fff6de}
+#btnCons .a,#btnCons .b{display:flex;align-items:center;justify-content:center;gap:10px}
+#btnCons .b,#btnCons:disabled .a{display:none}#btnCons:disabled .b{display:flex}
+#btnCons .rd{width:17px;height:17px;border-radius:50%;border:3px solid rgba(15,36,68,.25);border-top-color:var(--navy);animation:spin .8s linear infinite}
+#boxCons #consStatus{color:#dbe5f5;font-size:12.5px;line-height:1.4}
+#boxCons #consStatus:not(:empty){margin-top:10px}
+#boxCons #consStatus .mut{color:#dbe5f5;font-size:12.5px}
+#boxCons #consStatus .warn,#boxCons #consStatus .err,#boxCons #consStatus .ok{color:var(--txt);margin-top:0;border-radius:9px;padding:9px 11px}
+@media (max-width:380px){#boxCons .vh small{display:none}}
+@media (prefers-reduced-motion:reduce){#boxCons *{transition:none!important}}
+/* ---- publicação: data, horário e geração do PDF ---- */
+#pub{margin-top:14px;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#fff;box-shadow:0 1px 2px rgba(15,36,68,.05),0 6px 18px rgba(15,36,68,.06)}
+#pub svg{flex:none;display:block}
+#pub .ph{display:flex;align-items:center;gap:10px;padding:11px 14px;background:linear-gradient(180deg,#f9fafd,#f2f5fa);border-bottom:1px solid var(--line)}
+#pub .pi{width:32px;height:32px;border-radius:9px;background:var(--navy);color:var(--gold);display:flex;align-items:center;justify-content:center;flex:none}
+#pub .pt{flex:1;min-width:0;line-height:1.25}
+#pub .pt b{display:block;font-size:14px;color:var(--navy)}
+#pub .pt span{font-size:11.5px;color:var(--mut)}
+#pub .modo{font-size:11px;font-weight:700;border-radius:20px;padding:3px 10px;white-space:nowrap;background:#e4f4ea;color:#17683c}
+#pub .modo.def{background:#fdf1d2;color:#7a5600}
+#pub .pb{padding:14px}
+#pub .cps{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:10px}
+#pub .cp label{margin:0 0 5px;font-size:12px;font-weight:600;color:var(--navy2)}
+#pub .cp input{width:100%;height:42px;padding:0 11px;border:1px solid #c4ccd9;border-radius:9px;background:#fff;color:var(--txt);font:600 14.5px/1 "Segoe UI",Roboto,Arial,sans-serif;font-variant-numeric:tabular-nums;transition:border-color .15s,box-shadow .15s}
+#pub .cp input:hover{border-color:#93a1b8}
+#pub .cp input:focus{outline:0;border-color:var(--navy2);box-shadow:0 0 0 3px rgba(22,48,90,.16)}
+#pub .cp input::-webkit-calendar-picker-indicator{cursor:pointer;opacity:.65}
+#pub .cp input::-webkit-calendar-picker-indicator:hover{opacity:1}
+#pub .pv{display:flex;align-items:center;gap:12px;margin-top:12px;padding:10px 12px;border:1.5px solid #d9a637;border-radius:10px;background:#fffaf0;color:var(--navy)}
+#pub .pv .vt{flex:1;min-width:0}
+#pub .pv small{display:block;font-size:11px;font-weight:600;color:#7a5a10;margin-bottom:1px}
+#pub .pv b{font-size:17px;font-weight:700;letter-spacing:-.1px;font-variant-numeric:tabular-nums;white-space:nowrap}
+#pub .pv b i{font-style:normal;color:#c62828}
+#pub .lk{flex:none;background:none;border:1px solid #cbb06a;color:var(--navy);border-radius:8px;padding:7px 11px;font-size:12.5px;font-weight:600}
+#pub .lk:hover{background:#fff;border-color:var(--navy2)}
+#pub .lk[hidden]{display:none}
+#pub .al{display:flex;gap:9px;align-items:flex-start;margin-top:8px;padding:9px 11px;border-radius:9px;background:#fdecee;color:#8c1d18;font-size:12.5px;line-height:1.4}
+#pub .sw{display:flex;align-items:flex-start;gap:12px;margin:14px 0 0;padding-top:14px;border-top:1px solid #e8ecf3;cursor:pointer;color:var(--txt)}
+#pub .sw input{position:absolute;opacity:0;width:1px;height:1px}
+#pub .sw .tr{flex:none;width:38px;height:22px;border-radius:22px;background:#b7c0cf;position:relative;transition:background .15s;margin-top:1px}
+#pub .sw .tr::after{content:"";position:absolute;left:3px;top:3px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:transform .15s}
+#pub .sw input:checked+.tr{background:var(--grn)}
+#pub .sw input:checked+.tr::after{transform:translateX(16px)}
+#pub .sw input:focus-visible+.tr{box-shadow:0 0 0 3px rgba(22,48,90,.28)}
+#pub .sw b{display:block;font-size:13px;color:var(--navy);margin-bottom:2px}
+#pub .sw span.tx{font-size:12px;color:var(--mut);line-height:1.4}
+#pub #btnPdf{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;margin-top:14px;height:46px;border-radius:10px;font-size:14.5px;font-weight:700;color:var(--navy);background:var(--gold);box-shadow:0 1px 0 rgba(120,80,0,.35),0 4px 12px rgba(240,185,58,.35);transition:background .15s,box-shadow .15s,transform .05s}
+#pub #btnPdf:hover:not(:disabled){background:#f6c654}
+#pub #btnPdf:active:not(:disabled){transform:translateY(1px);box-shadow:0 1px 3px rgba(120,80,0,.3)}
+#pub #btnPdf:disabled{box-shadow:none}
+#pub button:focus-visible,#trjAc button:focus-visible{outline:3px solid rgba(22,48,90,.4);outline-offset:2px}
+#trjAc{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+#trjAc button{display:flex;align-items:center;justify-content:center;gap:8px;height:38px;padding:0 8px;background:#fff;border:1px solid var(--line);border-radius:9px;color:var(--navy2);font-size:13px;font-weight:600;transition:background .15s,border-color .15s}
+#trjAc button:hover{background:#f4f7fb;border-color:#93a1b8}
+#trjAc svg{flex:none;color:#5b6d8c}
+@media (prefers-reduced-motion:reduce){#pub *,#trjAc *{transition:none!important}}
 </style>
 </head>
 <body>
 <header>
   <div>
-    <h1>Consulta de Rotas × Boletins de Interdição <small style="font-size:.5em;font-weight:600;opacity:.7">v35 · 24/12/2026</small></h1>
+    <h1>Consulta de Rotas × Boletins de Interdição <small style="font-size:.5em;font-weight:600;opacity:.7">v44 · 24/12/2026</small></h1>
     <div class="sub">BPMRv • AGESUL — Rodovias de Mato Grosso do Sul</div>
   </div>
   <div class="em">EMERGÊNCIA 198</div>
@@ -142,43 +240,59 @@ td img{max-width:330px;border-radius:4px;display:block}
     </details>
   </div>
 
-  <div class="box">
-    <h2><span class="n">2</span>Consulta</h2>
-    <label>Origem</label>
-    <input type="text" id="inOri" list="dlPlaces" placeholder="Município ou distrito">
-    <label>Destino</label>
-    <input type="text" id="inDes" list="dlPlaces" placeholder="Município ou distrito">
+  <section class="box" id="boxCons" aria-labelledby="consT">
+    <div class="ch">
+      <span class="cn">2</span>
+      <div><h2 id="consT">Consulta de rota</h2><p>Veja se o caminho está livre e qual desvio seguir</p></div>
+    </div>
+    <div class="od">
+      <div class="pt o"><i></i><label for="inOri">Origem</label><input type="text" id="inOri" list="dlPlaces" placeholder="De onde sai?" autocomplete="off"></div>
+      <div class="pt d"><i></i><label for="inDes">Destino</label><input type="text" id="inDes" list="dlPlaces" placeholder="Para onde vai?" autocomplete="off"></div>
+      <button id="btnInv" type="button" title="Inverter origem e destino" aria-label="Inverter origem e destino"><svg  width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4v15M4.5 7.5 8 4l3.5 3.5M16 20V5M12.5 16.5 16 20l3.5-3.5"/></svg></button>
+    </div>
     <datalist id="dlPlaces"></datalist>
-    <label>Tipo de veículo</label>
-    <select id="selVeic">
+    <div class="vh" role="radiogroup" aria-label="Tipo de veículo">
+      <label><input type="radio" name="rdVeic" value="leve" checked><span><svg  width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 16v-3.6l1.9-4.9A2 2 0 0 1 7.8 6.200h8.400a2 2 0 0 1 1.900 1.300L20 12.400V16a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1zM4.300 12h15.400M6.500 17v2M17.500 17v2M7.500 14.500h.01M16.500 14.500h.01"/></svg><span><b>Leve</b><small>Carro, caminhonete, van</small></span></span></label>
+      <label><input type="radio" name="rdVeic" value="pesado"><span><svg  width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.500 6.500h11v10h-11zM13.500 10h4l3.500 3.500v3h-7.500z"/><circle cx="7" cy="17.500" r="1.900"/><circle cx="17" cy="17.500" r="1.900"/></svg><span><b>Pesado</b><small>Caminhão, ônibus</small></span></span></label>
+    </div>
+    <select id="selVeic" hidden aria-hidden="true" tabindex="-1">
       <option value="leve">Veículo leve (carro, caminhonete, van)</option>
       <option value="pesado">Veículo pesado (caminhão, ônibus)</option>
     </select>
-    <div class="row" style="margin-top:9px">
-      <button id="btnCons">🔎 Consultar trajeto</button>
-      <button id="btnInv" class="sec" title="Inverter origem e destino" style="flex:0 0 44px">⇅</button>
-    </div>
-    <div id="consStatus" class="mut" style="margin-top:6px"></div>
-  </div>
+    <button id="btnCons"><span class="a"><svg  width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.3"/><path d="m20 20-4.6-4.6"/></svg>Consultar trajeto</span><span class="b"><span class="rd"></span>Consultando…</span></button>
+    <button id="btnTrjAdd" type="button" disabled><svg class="mais" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><svg class="ja" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.500 4.500 4.500L19 7.500"/></svg><span id="cadTxt" aria-live="polite">Preencha origem e destino para cadastrar</span></button>
+    <div id="consStatus" class="mut"></div>
+  </section>
 
   <div class="box" id="boxTrj">
     <h2><span class="n">★</span>Trajetos cadastrados <span class="mut" style="text-transform:none;letter-spacing:0;font-weight:400">· PDF para o público</span></h2>
     <div id="trjList"></div>
-    <div class="row" style="margin-top:8px">
-      <button id="btnTrjAdd" class="sec" title="Cadastra a origem, o destino e o tipo de veículo preenchidos na Consulta">+ Cadastrar o trajeto da Consulta</button>
-    </div>
-    <div class="row" style="margin-top:6px">
-      <button id="btnPdf" class="gold">📄 Analisar e gerar PDF / imagens</button>
-    </div>
-    <div class="row" style="margin-top:6px;align-items:center"><label class="mut" for="inHoraRotas" style="margin:0">Horário das rotas no PDF (vazio = agora):</label> <input type="time" id="inHoraRotas" style="width:110px"></div>
-    <div class="row" style="margin-top:6px;align-items:center"><label class="mut" style="margin:0"><input type="checkbox" id="ckDesvio" checked style="width:auto"> Usar o desvio verificado em campo (Base Aquidaban – Antônio João – MS-270 – Copo Sujo), só veículos leves</label></div>
-    <div class="row" style="margin-top:6px">
-      <button id="btnTrjExp" class="sec" title="Salva a lista num arquivo para levar a outro computador">⬇ Exportar lista</button>
-      <button id="btnTrjImp" class="sec" title="Carrega uma lista exportada">⬆ Importar lista</button>
-    </div>
-    <div class="row" style="margin-top:6px">
-      <button id="btnTrjUp" class="sec" title="Grava a lista na pasta do Google Drive (precisa da senha em ⚙ Configurar)">☁ Salvar no Drive</button>
-      <button id="btnTrjDown" class="sec" title="Carrega a lista gravada no Google Drive">☁ Carregar do Drive</button>
+    <section id="pub" aria-labelledby="pubT">
+      <div class="ph">
+        <span class="pi"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg></span>
+        <div class="pt"><b id="pubT">Publicação</b><span>Data e horário do PDF e das imagens</span></div>
+        <span class="modo" id="quandoModo">Automático</span>
+      </div>
+      <div class="pb">
+        <div class="cps">
+          <div class="cp"><label for="inDataRotas">Data</label><input type="date" id="inDataRotas"></div>
+          <div class="cp"><label for="inHoraRotas">Horário</label><input type="time" id="inHoraRotas"></div>
+        </div>
+        <div class="pv">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+          <div class="vt"><small>Rotas atualizadas em</small><b id="quandoPrev" aria-live="polite"></b></div>
+          <button type="button" id="btnQuandoAgora" class="lk" title="Limpa os dois campos e volta a usar a data e a hora atuais" hidden>Usar agora</button>
+        </div>
+        <div id="quandoAv" class="al" role="status" style="display:none"></div>
+        <label class="sw"><input type="checkbox" id="ckDesvio" checked><span class="tr"></span><span class="tx"><b>Usar o desvio verificado em campo</b>Base Aquidaban, Antônio João, MS-270 e Copo Sujo. Só veículos leves.</span></label>
+        <button id="btnPdf" class="gold"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg>Analisar e gerar PDF e imagens</button>
+      </div>
+    </section>
+    <div id="trjAc">
+      <button id="btnTrjExp" class="sec" title="Salva a lista num arquivo para levar a outro computador"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 20h14"/></svg>Exportar lista</button>
+      <button id="btnTrjImp" class="sec" title="Carrega uma lista exportada"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4M7.5 8.5 12 4l4.5 4.5M5 20h14"/></svg>Importar lista</button>
+      <button id="btnTrjUp" class="sec" title="Grava a lista na pasta do Google Drive (precisa da senha em ⚙ Configurar)"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 18 10.5 3.8 3.8 0 0 1 17.5 18"/><path d="M12 20v-7M9.5 15.2 12 12.7l2.5 2.5"/></svg>Salvar no Drive</button>
+      <button id="btnTrjDown" class="sec" title="Carrega a lista gravada no Google Drive"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 18 10.5 3.8 3.8 0 0 1 17.5 18"/><path d="M12 13v7M9.5 17.7 12 20.2l2.5-2.5"/></svg>Carregar do Drive</button>
     </div>
     <div id="trjDrive" class="mut" style="margin-top:4px"></div>
     <input type="file" id="inTrjImp" accept=".json,application/json" style="display:none">
@@ -201,7 +315,7 @@ td img{max-width:330px;border-radius:4px;display:block}
       <label>Link do trajeto no Google Maps <span id="gmQual"></span></label>
       <div class="row">
         <button id="btnGmOpen" class="sec">🗺️ Abrir no Google Maps</button>
-        <button id="btnGmCopy" class="sec">🔗 Copiar só o link</button>
+        <button id="btnGmCopy" class="sec">🔗 Copiar link do Google</button>
       </div>
       <div class="mut" style="margin-top:4px">O link leva pontos de passagem ao longo da rota escolhida, para o Google seguir o mesmo caminho. O Google Maps não conhece as interdições do boletim.</div>
     </div>
@@ -975,8 +1089,29 @@ async function osrmPede(base,pts,alts){
 }
 function refsOf(step){ const out=[]; const s=(step.ref||"")+";"+(step.name||""); const re=/\b(MS|BR)\s*[-–]?\s*(\d{3})\b/gi; let m; while((m=re.exec(s))) out.push(m[1].toUpperCase()+"-"+m[2]); return [...new Set(out)]; }
 /* Link do Google Maps: origem/destino pelo nome e pontos de passagem no meio de cada rodovia do trajeto */
+/* pontos espaçados sobre o próprio traçado da rota (nunca fora da pista) */
+function pontosDoTracado(R,o,d,passo,max){
+  const C=R.segs.flatMap(s=>s.coords), cum=[0]; if(C.length<2) return [];
+  for(let i=1;i<C.length;i++) cum.push(cum[i-1]+hav(C[i-1][0],C[i-1][1],C[i][0],C[i][1]));
+  const T=cum[cum.length-1], n=Math.min(max,Math.max(2,Math.round(T/passo))), V=[]; let i=0;
+  for(let q=1;q<=n;q++){ const alvo=T*q/(n+1); while(i<C.length-1&&cum[i]<alvo) i++; const p=C[i];
+    if(hav(p[0],p[1],o.lat,o.lon)>3&&hav(p[0],p[1],d.lat,d.lon)>3&&!V.includes(p)) V.push(p); }
+  return V;
+}
+/* link do traçado exato: abre a rota no site do mesmo serviço que desenha o mapa do sistema (OSRM). O Google Maps tem bloqueios próprios e
+   pode desviar de trecho já liberado no boletim; este link não. Não serve para o desvio verificado em campo: o OSRM não conhece aquela ligação */
+function linkTracado(R,o,d){
+  if(!R||R.desvio||!R.segs||!R.segs.length) return null;
+  const f=p=>`${(+p[0]).toFixed(5)},${(+p[1]).toFixed(5)}`, P=[[o.lat,o.lon],...(R.principal?[]:pontosDoTracado(R,o,d,25,12)),[d.lat,d.lon]];
+  const g=R.segs.flatMap(s=>s.coords), la=g.map(p=>p[0]), lo=g.map(p=>p[1]), a=Math.min(...la), b=Math.max(...la), c=Math.min(...lo), e=Math.max(...lo);
+  const z=Math.max(6,Math.min(13,Math.floor(Math.log2(360*340/256/Math.max(b-a,e-c,0.05)))));
+  return `https://map.project-osrm.org/?z=${z}&center=${f([(a+b)/2,(c+e)/2])}&${P.map(p=>"loc="+f(p)).join("&")}&hl=pt-BR&alt=0&srv=0`;
+}
+/* o Google pode discordar do mapa quando a rota usa trecho que esteve interditado: ponto de atenção, cartão amarelo ou "Trechos liberados" (ele demora a tirar o bloqueio) */
+const reabertos=R=>[...cautelas(R),...R.issues.filter(i=>i.it.status==="liberado"&&i.rel==="on")];
+const googleDiverge=R=>!R.desvio&&reabertos(R).length>0;
 function gmapsLink(R,o,d){
-  if(R.via&&R.via.link) return R.via.link; // rota de referência ou desvio verificado: usa o link já conferido pelo BPMRv
+  if(R.desvio&&R.via&&R.via.link) return R.via.link; // desvio verificado: link conferido em campo
   const groups=[]; let cur=null;
   for(const sg of R.segs){ const key=sg.refs.join("/")||("~"+sg.name);
     if(!cur||cur.key!==key){ cur={key,coords:[],dist:0}; groups.push(cur); }
@@ -985,8 +1120,8 @@ function gmapsLink(R,o,d){
   if(wp.length>8) wp=wp.sort((a,b)=>b.dist-a.dist).slice(0,8).sort((a,b)=>a.i-b.i);
   const ll=p=>p[0].toFixed(5)+","+p[1].toFixed(5);
   const nm=p=>encodeURIComponent(p.name+", MS");
-  let u=`https://www.google.com/maps/dir/?api=1&origin=${nm(o)}&destination=${nm(d)}&travelmode=driving`;
-  if(wp.length) u+="&waypoints="+wp.map(w=>ll(w.c)).join("%7C");
+  // formato de caminho: o "?api=1" aceita só 3 paradas no navegador do celular e largava as demais
+  const u=`https://www.google.com/maps/dir/${[nm(o),...wp.map(w=>ll(w.c)),nm(d)].join("/")}/data=!4m2!4m1!3e0`;
   return u;
 }
 function midOf(c){
@@ -1129,6 +1264,7 @@ function viaCandidates(o,d,blockPts,used,spacing=30,maxF=1.6,limit=6,extraKm=0){
   for(const c of out){ if(pick.every(q=>hav(q.lat,q.lon,c.p.lat,c.p.lon)>spacing)) pick.push(c.p); if(pick.length>=limit) break; }
   return pick;
 }
+const pintaVeic=()=>document.querySelectorAll('input[name="rdVeic"]').forEach(x=>{ x.checked=x.value===$("selVeic").value; });
 let RES=null, SELR=0, GMURL=null;
 async function consultar(){
   const o=resolvePlace($("inOri").value), d=resolvePlace($("inDes").value), veic=$("selVeic").value;
@@ -1216,7 +1352,10 @@ function buildResponse(){
   const avs=S.issues.filter(i=>i.rel!=="on"&&i.sev==="aviso");
   if(avs.length){ L_.push(""); L_.push("Atenção também para:"); avs.forEach(i=>L_.push(`• ${i.it.rodovia} – ${i.it.titulo}: ${i.it.texto}`)); }
   GMURL = (S.verdict!=="bloq"&&!S.desvioLocal) ? gmapsLink(S,RES.o,RES.d) : null;
-  if(GMURL){ L_.push(""); L_.push(`🗺️ Ver ${SELR>0?"a rota alternativa":"o trajeto"} no Google Maps:`); L_.push(GMURL); }
+  const TRURL = GMURL ? linkTracado(S,RES.o,RES.d) : null, dvg=!!(TRURL&&googleDiverge(S)), qual=SELR>0?"a rota alternativa":"o trajeto";
+  if(dvg){ L_.push(""); L_.push(`🧭 Ver ${qual} no mapa:`); L_.push(TRURL);
+    L_.push("Atenção: o Google Maps ainda pode mostrar como fechados trechos já liberados e indicar outro caminho. Siga a sequência de rodovias acima."); }
+  else if(GMURL){ L_.push(""); L_.push(`🗺️ Ver ${qual} no Google Maps:`); L_.push(GMURL); }
   $("gmBox").style.display=GMURL?"block":"none";
   $("gmQual").textContent=GMURL?`(${SELR>0?"rota alternativa":"rota principal"})`:"";
   L_.push("");
@@ -1293,9 +1432,13 @@ function init(){
   $("btnSync").onclick=()=>{ if(!CFG.url){ openCfg(); return; } syncDrive(false); };
   $("btnRev").onclick=openModal;
   $("btnCons").onclick=consultar;
-  $("btnInv").onclick=()=>{const a=$("inOri").value;$("inOri").value=$("inDes").value;$("inDes").value=a;};
+  document.querySelectorAll('input[name="rdVeic"]').forEach(x=>x.addEventListener("change",()=>{ if(x.checked) $("selVeic").value=x.value; pintaCad(); }));
+  pintaVeic();
+  ["inOri","inDes"].forEach(id=>{ const c=$(id); c.addEventListener("focus",()=>c.select()); // clicar no campo já seleciona o nome, para trocar digitando
+    c.addEventListener("keydown",e=>{ if(e.key==="Enter") setTimeout(()=>{ if(!resolvePlace(c.value)) return; const o=$(id==="inOri"?"inDes":"inOri"); if(!resolvePlace(o.value)) o.focus(); else if(!$("btnCons").disabled) consultar(); },0); }); });
+  $("btnInv").onclick=()=>{const a=$("inOri").value;$("inOri").value=$("inDes").value;$("inDes").value=a;pintaCad();};
   $("btnGmOpen").onclick=()=>{ if(GMURL) window.open(GMURL,"_blank","noopener"); };
-  $("btnGmCopy").onclick=()=>{ if(!GMURL) return; navigator.clipboard&&navigator.clipboard.writeText(GMURL); $("btnGmCopy").textContent="✓ Link copiado"; setTimeout(()=>$("btnGmCopy").textContent="🔗 Copiar só o link",1500); };
+  $("btnGmCopy").onclick=()=>{ if(!GMURL) return; navigator.clipboard&&navigator.clipboard.writeText(GMURL); $("btnGmCopy").textContent="✓ Link copiado"; setTimeout(()=>$("btnGmCopy").textContent="🔗 Copiar link do Google",1500); };
   $("btnCopy").onclick=()=>{ $("resp").select(); navigator.clipboard?navigator.clipboard.writeText($("resp").value):document.execCommand("copy"); $("btnCopy").textContent="✓ Copiado"; setTimeout(()=>$("btnCopy").textContent="📋 Copiar texto",1500); };
   try{ const st=localStorage.getItem("bpmrv_bol_atual"); if(st){ const b=JSON.parse(st); if(b.pv===PV){ b.items=b.items.map(i=>mkItem(i)); const mudou=reposiciona(b); BOL=b; renderBulletin(); drawItems(); if(mudou){ saveBol(); afterLoad(); } } else localStorage.removeItem("bpmrv_bol_atual"); } }catch(e){}
   if(CFG.url){ syncDrive(false); }
@@ -1362,8 +1505,9 @@ async function trjFromDrive(manual){
 }
 function trjMsg(html){ $("trjStatus").innerHTML=html; }
 function renderTrj(){
+  pintaCad();
   const box=$("trjList");
-  if(!TRJ.length){ box.innerHTML='<div class="mut">Nenhum trajeto cadastrado. Preencha origem e destino na Consulta e clique em “+ Cadastrar”.</div>'; $("btnPdf").disabled=true; return; }
+  if(!TRJ.length){ box.innerHTML='<div class="mut">Nenhum trajeto cadastrado. Preencha origem e destino na Consulta e clique em “Cadastrar este trajeto”.</div>'; $("btnPdf").disabled=true; return; }
   $("btnPdf").disabled=false;
   box.innerHTML=TRJ.map((t,i)=>`<div class="trj"><span class="tn">${i+1}</span><div class="tx"><b>${esc(t.o)} → ${esc(t.d)}</b>${t.veic==="pesado"?' <span class="badge b-info">pesado</span>':""}</div>
     <button class="ib" data-a="up" data-i="${i}" title="Subir na lista"${i?"":" disabled"}>↑</button>
@@ -1373,8 +1517,24 @@ function renderTrj(){
     const i=+b.dataset.i, t=TRJ[i];
     if(b.dataset.a==="del"){ if(confirm(`Remover o trajeto ${t.o} → ${t.d}?`)){ TRJ.splice(i,1); saveTrj(); renderTrj(); } }
     else if(b.dataset.a==="up"){ TRJ.splice(i-1,0,TRJ.splice(i,1)[0]); saveTrj(); renderTrj(); }
-    else { $("inOri").value=t.o; $("inDes").value=t.d; $("selVeic").value=t.veic||"leve"; consultar(); }
+    else { $("inOri").value=t.o; $("inDes").value=t.d; $("selVeic").value=t.veic||"leve"; pintaVeic(); pintaCad(); consultar(); }
   });
+}
+/* situação do trajeto da Consulta: falta preencher | pode cadastrar | já está na lista */
+function trjDaConsulta(){
+  const o=resolvePlace($("inOri").value), d=resolvePlace($("inDes").value), veic=$("selVeic").value, ok=!!(o&&d&&o!==d);
+  return {ok, igual:!!(o&&o===d), i:ok?TRJ.findIndex(t=>norm(t.o)===o.n&&norm(t.d)===d.n&&(t.veic||"leve")===veic):-1};
+}
+function pintaCad(){
+  const s=trjDaConsulta(), b=$("btnTrjAdd");
+  b.disabled=!s.ok; b.classList.toggle("ja",s.i>=0);
+  b.title=!s.ok?"":s.i>=0?"Mostrar este trajeto na lista":"Inclui este trajeto na lista usada no PDF e nas imagens";
+  $("cadTxt").textContent=s.igual?"Origem e destino iguais":!s.ok?"Preencha origem e destino para cadastrar":s.i>=0?`Cadastrado: nº ${s.i+1} da lista · Ver`:"Cadastrar este trajeto";
+}
+function clicaCad(){
+  const s=trjDaConsulta(); if(s.i<0){ addTrj(); return; }
+  const l=$("trjList").querySelectorAll(".trj")[s.i]; if(!l) return;
+  l.scrollIntoView({block:"center",behavior:"smooth"}); l.classList.add("alvo"); setTimeout(()=>l.classList.remove("alvo"),2500);
 }
 function addTrj(){
   const o=resolvePlace($("inOri").value), d=resolvePlace($("inDes").value), veic=$("selVeic").value;
@@ -1402,7 +1562,7 @@ function importTrj(file){
 
 
 /* ---- rota pela malha do SRE: caminho pelas rodovias que evita os trechos interditados do boletim ---- */
-const APP_VER="v35 · 24/12/2026";
+const APP_VER="v44 · 24/12/2026";
 let MALHA=null;
 function montaMalha(){
   if(MALHA) return MALHA;
@@ -1821,6 +1981,7 @@ async function calcRotas(o,d,veic,msg){
 async function gerarPdfTrajetos(){
   if(!BOL){ trjMsg('<div class="err">Carregue o boletim (passo 1) antes de gerar o PDF.</div>'); return; }
   if(!TRJ.length) return;
+  const quando={data:$("inDataRotas").value,hora:$("inHoraRotas").value}; // vale o que estava no painel no clique
   const win=window.open("","_blank");
   if(!win){ trjMsg('<div class="err">O navegador bloqueou a nova janela. Permita pop-ups para este arquivo e tente de novo.</div>'); return; }
   win.document.write('<!DOCTYPE html><meta charset="utf-8"><title>Gerando PDF…</title><body style="font:20px Arial;padding:40px;color:#0B1B36"><h2>Analisando os trajetos cadastrados…</h2><p id="m">Aguarde. Esta janela vira o documento quando a análise terminar.</p></body>');
@@ -1835,13 +1996,34 @@ async function gerarPdfTrajetos(){
       try{ const r=await calcRotas(o,d,t.veic||"leve",m=>say(`Trajeto ${i+1} de ${TRJ.length}: ${m}`)); r.t=t; res.push(r); }
       catch(e){ res.push({erro:e.message||String(e),t}); }
     }
-    const html=deckHtml(res,{hora:$("inHoraRotas").value});
+    const html=deckHtml(res,quando);
     win.document.open(); win.document.write(html); win.document.close();
     const nErr=res.filter(r=>r.erro).length;
     trjMsg(`<div class="ok">Documento pronto na nova janela (${res.length} trajeto(s)). Clique em <b>Salvar PDF</b> no topo dela.${nErr?` <br>${nErr} trajeto(s) não puderam ser calculados e aparecem como “sem informação”.`:""}</div>`);
   }catch(e){ console.error(e); trjMsg(`<div class="err">Falha ao gerar o documento: ${esc(e.message||e)}</div>`); try{win.close();}catch(_){} }
   finally{ $("btnPdf").disabled=false; }
 }
+
+/* data e hora que vão no PDF e nas imagens: as informadas no painel ou, com o campo vazio, as atuais */
+function quandoRotas(dataIn,horaIn,now){
+  now=now||new Date(); const p2=n=>String(n).padStart(2,"0");
+  const md=/^(20\d{2})-(\d{2})-(\d{2})$/.exec(dataIn||""), mh=/^(\d{1,2})[:h](\d{2})/.exec(horaIn||"");
+  const data=md?`${md[3]}/${md[2]}/${md[1]}`:`${p2(now.getDate())}/${p2(now.getMonth()+1)}/${now.getFullYear()}`, hh=mh?p2(+mh[1]):p2(now.getHours()), mm=mh?mh[2]:p2(now.getMinutes());
+  return {data,hora:`${hh}h${mm}`,hora2:`${hh}:${mm}`,informado:!!(md||mh),ord:data.split("/").reverse().join("-")+" "+hh+mm};
+}
+function mostraQuando(){
+  const el=$("quandoPrev"); if(!el) return; const q=quandoRotas($("inDataRotas").value,$("inHoraRotas").value), a=quandoRotas("",""), av=[];
+  const hb=BOL&&/(\d{1,2})h(\d{2})/.exec(BOL.hora||"");
+  if(BOL&&BOL.data&&(hb?q.ord<`${BOL.data} ${hb[1].padStart(2,"0")}${hb[2]}`:q.ord.slice(0,10)<BOL.data)) av.push(`anteriores ao boletim carregado (${BOL.data.split("-").reverse().join("/")}${BOL.hora?" às "+BOL.hora:""})`);
+  if(q.ord>a.ord) av.push("posteriores ao momento atual");
+  const h=`${q.data} <i>às ${q.hora}</i>`; if(el.dataset.h!==h){ el.dataset.h=h; el.innerHTML=h; }
+  const m=$("quandoModo"), t=q.informado?"Definido por você":"Automático"; if(m.textContent!==t){ m.textContent=t; m.classList.toggle("def",q.informado); }
+  $("btnQuandoAgora").hidden=!q.informado;
+  const av2=$("quandoAv"), a2=av.length?`Confira: a data e o horário são ${av.join(" e ")}.`:""; if(av2.dataset.h!==a2){ av2.dataset.h=a2; av2.textContent=a2; av2.style.display=a2?"":"none"; }
+}
+["inDataRotas","inHoraRotas"].forEach(i=>["input","change"].forEach(e=>$(i).addEventListener(e,mostraQuando)));
+$("btnQuandoAgora").addEventListener("click",()=>{ $("inDataRotas").value=""; $("inHoraRotas").value=""; mostraQuando(); });
+setTimeout(mostraQuando,0); setInterval(mostraQuando,5000);
 
 const DK={verde:"#1E8E4E",amar:"#E3A008",verm:"#C62828",navy:"#0B1B36",gold:"#D9A637",golddk:"#8A6410",bar:"#1F5AA6"};
 /* ================= PDF e imagens: layout da skill "bpmrv-rotas-alternativas" (padrão aprovado pelo BPMRv) =================
@@ -1948,15 +2130,15 @@ function miniMap(r,W,H){
 }
 function deckHtml(res,opt){
   opt=opt||{}; const A=window.__DECK_ASSETS||{}, now=new Date(), p2=n=>String(n).padStart(2,"0");
-  const hoje=`${p2(now.getDate())}/${p2(now.getMonth()+1)}/${now.getFullYear()}`, gerado=`${hoje} ${p2(now.getHours())}:${p2(now.getMinutes())}`;
-  const mh=/^(\d{1,2})[:h](\d{2})$/.exec(opt.hora||""), hora=mh?`${p2(+mh[1])}h${mh[2]}`:`${p2(now.getHours())}h${p2(now.getMinutes())}`, data=hoje;
+  const Q=quandoRotas(opt.data,opt.hora,now), {data,hora}=Q;
+  const gerado=Q.informado?`Atualizado em ${data} ${Q.hora2}`:`Gerado em ${data} ${Q.hora2}`;
   const dtB=BOL.data?BOL.data.split("-").reverse().join("/"):"data não identificada", bol=`Boletim BPMRv/AGESUL de ${dtB}${BOL.hora?" às "+BOL.hora:""}`;
   const qwa=qrPng(CANAIS.whatsapp), qig=qrPng(CANAIS.instagram), im=(s,c="")=>s?`<img${c?` class="${c}"`:""} src="${s}" alt="">`:"";
   const HDR=`<div class="hdr">${im(A.pmms,"pmms")}${im(A.rod,"rod")}<a class="hq" href="${CANAIS.whatsapp}">${im(qwa)}<p>Canal no WhatsApp<br><b>BPMRv-AGESUL</b><br>Interdições nas<br>Rodovias MS</p></a>
     <div class="htx"><p>Estado de Mato Grosso do Sul</p><p>Polícia Militar do Estado de MS</p><p>Comando de Policiamento Rodoviário</p><p class="hb">Batalhão de Polícia Militar Rodoviária</p></div>
     <a class="hq" href="${CANAIS.instagram}">${im(qig)}<p>Instagram oficial do<br>Governo do Estado<br><b>${CANAIS.instagram_nome}</b></p></a>${im(A.ages,"ages")}${im(A.gov,"gov")}</div>`;
   const canal=`Canal: <a href="${CANAIS.whatsapp}">${CANAIS.whatsapp.replace("https://","")}</a> &#160;·&#160; Instagram: <a href="${CANAIS.instagram}">${CANAIS.instagram_nome}</a>`;
-  const FOOT=`<div class="foot"><div class="ft"><p>${esc(`Fonte: ${bol} · Rotas: OSRM e Google Maps · Gerado em ${gerado}`)}</p><p>${canal}</p></div><b class="pgn">{{PG}}</b></div>`;
+  const FOOT=`<div class="foot"><div class="ft"><p>${esc(`Fonte: ${bol} · Rotas: OSRM e Google Maps · ${gerado}`)}</p><p>${canal}</p></div><b class="pgn">{{PG}}</b></div>`;
   const WHEN=`<div class="when">${ico("clock",34,DK.navy,2.4)}<div class="wl"><small class="blk">ROTAS ATUALIZADAS EM</small><b>${data} <i>às ${hora}</i></b></div></div>`;
   const head=(ic,eb,t,extra="",volta="")=>`<div class="head">${volta?`<a class="ico" href="#${volta}">`:'<div class="ico">'}${ico(ic,46)}${volta?"</a>":"</div>"}<div class="ht"><p class="eyebrow">${esc(eb)}</p><h2>${t}</h2></div>${WHEN}${extra}</div>`;
   const page=(h,cls="",id="")=>`<section class="${cls}"${id?` id="${id}"`:""}><div class="grid"></div>${h}</section>`;
@@ -2006,7 +2188,9 @@ function deckHtml(res,opt){
       left+=cartao(S,`Rota alternativa <small>(${trechosDe(S).length} trechos, veja abaixo)</small>`,true,2,av); }
     else if(s.k==="total") left+=nota("**Sem alternativa livre no boletim atual.** Se possível, adie a viagem ou ligue **198** antes de sair.");
     const link=(S.verdict!=="bloq"&&!S.desvioLocal)?gmapsLink(S,r.o,r.d):null;
-    const box=link?`<a class="gm" href="${esc(link)}">${im(qrPng(link))}<span class="gmt"><b>${ico("map",32,DK.navy,2)} Abrir no Google Maps</b><span>${s.alt?"Rota alternativa recomendada.":"Rota principal."} Toque aqui ou aponte a câmera do celular para o código.</span></span></a>`
+    const lt=link&&googleDiverge(S)?linkTracado(S,r.o,r.d):null;
+    const box=lt?`<a class="gm" href="${esc(lt)}">${im(qrPng(lt))}<span class="gmt"><b>${ico("map",32,DK.navy,2)} Abrir o mapa da rota</b><span>${s.alt?"Rota alternativa recomendada.":"Rota principal."} Toque ou aponte a câmera. O Google Maps ainda pode desviar de trecho já liberado.</span></span></a>`
+      :link?`<a class="gm" href="${esc(link)}">${im(qrPng(link))}<span class="gmt"><b>${ico("map",32,DK.navy,2)} Abrir no Google Maps</b><span>${s.alt?"Rota alternativa recomendada.":"Rota principal."} Toque aqui ou aponte a câmera do celular para o código.</span></span></a>`
       :`<div class="gm"><span class="gmt"><b>${ico("alert",32,DK.golddk,2.2)} ${S.desvioLocal?"Siga o desvio no local":"Sem rota liberada"}</b><span>${S.desvioLocal?"Sem link: o Google Maps pode não mostrar o desvio. Siga a sinalização no local ou ligue 198.":"Todas as rotas avaliadas passam por interdição. Ligue 198 antes de sair."}</span></span></div>`;
     slides.push(page(HDR+head("pin",eb,nome(r),badge,volta)+`<div class="body"><div class="left">${left}</div><div class="right"><div class="mapbox">${miniMap(r,602,390)}</div>${box}</div></div>`+FOOT,"",`rota-${i+1}`));
   });
@@ -2158,7 +2342,9 @@ section.dark{background:radial-gradient(circle at 76% 52%,#1A3566 0%,#0B1B36 64%
 `;
 function initTrj(){
   loadTrj(); renderTrj();
-  $("btnTrjAdd").onclick=addTrj;
+  $("btnTrjAdd").onclick=clicaCad;
+  ["inOri","inDes"].forEach(id=>["input","change"].forEach(ev=>$(id).addEventListener(ev,pintaCad)));
+  pintaCad();
   $("btnPdf").onclick=gerarPdfTrajetos;
   $("btnTrjExp").onclick=exportTrj;
   $("btnTrjUp").onclick=()=>trjToDrive(false);
@@ -2233,7 +2419,7 @@ function deckFitMain(){
 }
 const DECK_FIT_JS="("+deckFitMain.toString()+")();";
 
-window.__APP={permite,flags,semTrafego,limpaRod,corrigeRodovia,toLL,posMapa,reposiciona,DESVIOS,semBico,rotasPorDesvio,trechoDesvio,ROTAS_REF,PREF,caminhosDaRede,atinge,kmRelativo,kmSaida,faixaKm,rotaPelaMalha,osrmLimpo,bicoEm,legCoords,viaCandidates,jxPool,calcRotas,deckHtml,set BOLX(b){BOL=b},snapItem,afterLoad,parseCard,detectCards,maskChips,geolocate,flags,analyzeRoute,evalRoute,findPlaces,resolvePlace,kmToPos,finishBulletin,readImages,setOCR:f=>OCR=f,get BOL(){return BOL},PLACES};
+window.__APP={linkTracado,googleDiverge,gmapsLink,pontosDoTracado,quandoRotas,mostraQuando,permite,flags,semTrafego,limpaRod,corrigeRodovia,toLL,posMapa,reposiciona,DESVIOS,semBico,rotasPorDesvio,trechoDesvio,ROTAS_REF,PREF,caminhosDaRede,atinge,kmRelativo,kmSaida,faixaKm,rotaPelaMalha,osrmLimpo,bicoEm,legCoords,viaCandidates,jxPool,calcRotas,deckHtml,set BOLX(b){BOL=b},snapItem,afterLoad,parseCard,detectCards,maskChips,geolocate,flags,analyzeRoute,evalRoute,findPlaces,resolvePlace,kmToPos,finishBulletin,readImages,setOCR:f=>OCR=f,get BOL(){return BOL},PLACES};
 init();
 initTrj();
 </script>
