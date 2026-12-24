@@ -105,7 +105,7 @@ td img{max-width:330px;border-radius:4px;display:block}
 <body>
 <header>
   <div>
-    <h1>Consulta de Rotas × Boletins de Interdição <small style="font-size:.5em;font-weight:600;opacity:.7">v33 · 23/12/2026</small></h1>
+    <h1>Consulta de Rotas × Boletins de Interdição <small style="font-size:.5em;font-weight:600;opacity:.7">v34 · 23/12/2026</small></h1>
     <div class="sub">BPMRv • AGESUL — Rodovias de Mato Grosso do Sul</div>
   </div>
   <div class="em">EMERGÊNCIA 198</div>
@@ -1390,7 +1390,7 @@ function importTrj(file){
 
 
 /* ---- rota pela malha do SRE: caminho pelas rodovias que evita os trechos interditados do boletim ---- */
-const APP_VER="v33 · 23/12/2026";
+const APP_VER="v34 · 23/12/2026";
 let MALHA=null;
 function montaMalha(){
   if(MALHA) return MALHA;
@@ -1679,11 +1679,11 @@ function caminhosDaRede(o,d,blockPts,n){
 /* ---- cálculo das rotas (usado pela Consulta e pelo PDF) ---- */
 /* limites da busca: valem por trajeto e só são usados até aparecer uma alternativa sem interdição */
 const GANHO_DESVIO=20; // minutos de vantagem exigidos do desvio por estrada local em relação a outra rota livre
-const BUSCA={malha:12, rede:12, umPonto:40, doisPontos:60, desvioKm:450, extraRestrita:12, principalRestrita:16};
+const BUSCA={atencao:8, malhaMin:3, malha:12, rede:12, umPonto:40, doisPontos:60, desvioKm:450, extraRestrita:12, principalRestrita:16};
 const nomeRod=rs=>rs.length>1?rs.slice(0,-1).join(", ")+" e "+rs[rs.length-1]:rs[0];
 async function calcRotas(o,d,veic,msg){
   const cands=[];
-  const add=(raw,via,desvio)=>{ const R=analyzeRoute(raw); R.via=via; if(desvio) R.desvio=desvio; Object.assign(R,evalRoute(R,veic)); const ig=cands.find(c=>c.sig===R.sig&&Math.abs(c.dist-R.dist)<Math.max(3,R.dist*0.03)); if(!ig) cands.push(R); return R; };
+  const add=(raw,via,desvio)=>{ const R=analyzeRoute(raw); R.via=via; if(desvio) R.desvio=desvio; Object.assign(R,evalRoute(R,veic)); const ig=cands.find(c=>c.sig===R.sig&&Math.abs(c.dist-R.dist)<Math.max(3,R.dist*0.03)); if(!ig) cands.push(R); else if(!ig.principal&&!ig.desvio&&!R.desvio&&R.verdict===ig.verdict&&R.dur<ig.dur) cands[cands.indexOf(ig)]=R; /* mesmo caminho: troca pela mais curta */ return R; };
   msg&&msg(`Calculando rotas entre ${o.name} e ${d.name}…`);
   const base=await osrm([o,d],true);
   base.forEach(r=>add(r,null));
@@ -1704,12 +1704,27 @@ async function calcRotas(o,d,veic,msg){
     try{ for(const x of await rotasPorDesvio(o,d,veic,msg)){ const R=add(x.raw,{name:"desvio verificado",lat:x.desvio.A.lat,lon:x.desvio.A.lon,link:linkDesvio(o,d,x.desvio,x.p1,x.p2)},x.desvio); nomeiaPorRodovias(R); addBlocks(R); if(R.verdict==="livre") porDesvio=true; } }catch(e){ console.warn("desvio",e); }
     // 0b) alternativa do documento de referência (também calculada quando o desvio serve, para comparar)
     for(const x of refDoTrajeto(o,d)) if(!livre()||porDesvio) await tenta(x.vias,{name:"rota de referência",lat:x.vias[0].lat,lon:x.vias[0].lon,ref:true,link:x.link},"pela rota de referência do BPMRv");
+    // 0c) pontos de atenção: a via está aberta (com cautela), então o caminho que passa por ela é testado e concorre pelo menor tempo.
+    //     Só entram os pontos que ainda podem dar uma rota mais curta que a melhor rota livre já encontrada
+    { const feito=new Set();
+      for(let t=0;t<BUSCA.atencao;t++){
+        const lim=Math.min(...cands.filter(c=>c.verdict==="livre").map(c=>c.dist));
+        const x=BOL.items.filter(it=>it.status==="atencao"&&it.lat!=null&&!feito.has(it)&&(it.snap===true||["ponte","km","manual"].includes(it.prec))&&!semTrafego(it)&&!(veic==="pesado"&&flags(it).soLeves))
+          .map(it=>({it,a:hav(o.lat,o.lon,it.lat,it.lon),b:hav(it.lat,it.lon,d.lat,d.lon)})).filter(x=>x.a>3&&x.b>3&&x.a+x.b<=Math.min(lim,hav(o.lat,o.lon,d.lat,d.lon)+BUSCA.desvioKm)).sort((x,y)=>x.a+x.b-y.a-y.b)[0];
+        if(!x) break; const it=x.it; feito.add(it);
+        if(cands.some(c=>c.verdict==="livre"&&!c.desvio&&c.issues.some(i=>i.it===it&&i.rel==="on"))) continue; // já há rota livre por ele
+        const p={name:it.rodovia,n:norm(it.rodovia),lat:it.lat,lon:it.lon}, R=await tenta([p],{...p},`pela ${it.rodovia} (ponto de atenção, trânsito permitido)`);
+        // o caminho direto até o ponto cruza outra ocorrência: monta com o melhor trecho livre antes e depois dele
+        if(R&&R.verdict!=="livre"){ try{ const p1=await pernaLivre(o,p,veic), p2=p1&&await pernaLivre(p,d,veic);
+          if(p2){ const Q=[p1,p2], b=p1.legs.length&&p2.legs.length?bicoEm(p1.legs.flatMap(legCoords),p2.legs.flatMap(legCoords)).km:0;
+            if(b<=0.5){ const X=add({legs:Q.flatMap(q=>q.legs),distance:p1.distance+p2.distance,duration:p1.duration+p2.duration,geometry:{coordinates:Q.flatMap(q=>q.geometry.coordinates)}},{...p}); nomeiaPorRodovias(X); addBlocks(X); } } }catch(e){ console.warn("atenção",e); } } } }
     // 1) malha rodoviária do SRE, desviando dos trechos interditados
     { const extra=[]; const vistos=new Set();
-      for(let t=0;t<BUSCA.malha&&!chega();t++){
+      let ok=false; // mesmo já havendo rota livre (pelo desvio, por exemplo), testa os caminhos mais curtos da malha: pode haver um mais rápido
+      for(let t=0;t<BUSCA.malha&&(!chega()||(!ok&&t<BUSCA.malhaMin));t++){
         let m=null; try{ m=rotaPelaMalha(o,d,veic,extra); }catch(e){ console.warn("malha",e); } if(!m||!m.vias.length) break;
         const sig=m.roads.join(">")+m.vias.map(v=>v.lat.toFixed(2)).join(","); if(vistos.has(sig)) break; vistos.add(sig);
-        const R=await tenta(m.vias,{name:nomeRod(m.roads),lat:m.vias[0].lat,lon:m.vias[0].lon,malha:true},`pela malha (${nomeRod(m.roads)})`); if(!R) break;
+        const R=await tenta(m.vias,{name:nomeRod(m.roads),lat:m.vias[0].lat,lon:m.vias[0].lon,malha:true},`pela malha (${nomeRod(m.roads)})`); if(!R) break; ok=R.verdict==="livre";
         R.issues.filter(i=>i.sev==="bloq"&&i.it.lat!=null).forEach(i=>extra.push([i.it.lat,i.it.lon]));
       }
     }
@@ -1745,7 +1760,8 @@ async function calcRotas(o,d,veic,msg){
   const others=cands.filter(c=>!c.principal).sort((a,b)=>ordV[a.verdict]-ordV[b.verdict]||peso(a)-peso(b));
   // sem limite de tamanho quando a principal está interditada: a volta pode ser muito longa, mas é a que existe
   const lim= main.verdict==="bloq" ? Infinity : Math.max(main.dur*4.5,main.dur+150); // minutos
-  let keep=others.filter(c=>melhor(c)&&c.dur<=lim).slice(0,3);
+  const rds=c=>c.roads.map(x=>x.key).join('>')+(c.desvio?'*':'');
+  let keep=others.filter((c,i)=>melhor(c)&&c.dur<=lim&&!others.slice(0,i).some(q=>q.verdict===c.verdict&&rds(q)===rds(c))).slice(0,3); // mesmas rodovias: mostra só a mais rápida
   // desvio informado no próprio local (ex.: canavial na MS-141): aparece como opção, com as interdições à vista
   if(main.verdict==="bloq"){
     const pel=[main,...others].filter(c=>c.verdict==="bloq"&&c.issues.filter(i=>i.sev==="bloq").every(i=>i.f.desvio&&!(veic==="pesado"&&i.f.soLeves))).sort((a,b)=>a.dur-b.dur)[0];
